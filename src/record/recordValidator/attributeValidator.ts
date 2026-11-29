@@ -106,12 +106,15 @@ const _getValidationMessagesWithDefault = (params: {
   const messages: ArenaLabels = { ...expression.messages }
 
   const languages = Surveys.getLanguages(survey)
-  const defaultMessageDefined = Objects.isNotEmpty(defaultMessage)
+  // a message missing in a language falls back to the one in the default language, then to defaultMessage
+  const defaultLangMessage = messages[Surveys.getDefaultLanguage(survey)]
+  const fallbackMessage = Objects.isNotEmpty(defaultLangMessage) ? defaultLangMessage : defaultMessage
 
-  for (const lang of languages) {
-    const customMessage = messages[lang]
-    if (Objects.isEmpty(customMessage) && defaultMessageDefined) {
-      messages[lang] = defaultMessage
+  if (Objects.isNotEmpty(fallbackMessage)) {
+    for (const lang of languages) {
+      if (Objects.isEmpty(messages[lang])) {
+        messages[lang] = fallbackMessage
+      }
     }
   }
 

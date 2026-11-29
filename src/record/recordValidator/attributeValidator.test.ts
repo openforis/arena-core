@@ -110,4 +110,44 @@ describe('Attribute validator - validation expressions', () => {
     expect(await validateTrees(LanguageCode.fr)).toBe(true)
     expect(await validateTrees(LanguageCode.en)).toBe(false)
   })
+
+  describe('custom validation messages', () => {
+    const validateTrees = async (messages: { [lang: string]: string }) => {
+      const survey = await new SurveyBuilder(
+        user,
+        entityDef(
+          'plot',
+          integerDef('plot_id').key(),
+          integerDef('trees').validationExpressions({ uuid: 'expr', expression: 'this < 10', messages })
+        )
+      ).build()
+      survey.props.languages = [LanguageCode.en, LanguageCode.fr, LanguageCode.es]
+
+      const record = new RecordBuilder(
+        user,
+        survey,
+        entity('plot', attribute('plot_id', 1), attribute('trees', 10))
+      ).build()
+      const treesNode = TestUtils.getNodeByPath({ survey, record, path: 'plot.trees' })
+
+      const validation = await RecordValidator.validateNodes({
+        user,
+        survey,
+        record,
+        nodes: { [treesNode.uuid]: treesNode },
+      })
+      const treesValidation = RecordValidations.getValidationNode({ nodeUuid: treesNode.uuid })(validation)
+      return Validations.getFieldValidation('value')(treesValidation).errors?.[0]?.messages
+    }
+
+    test('message missing in a language falls back to the one in the default language', async () => {
+      const messages = await validateTrees({ en: 'Too many trees', fr: 'Trop d’arbres' })
+      expect(messages).toEqual({ en: 'Too many trees', fr: 'Trop d’arbres', es: 'Too many trees' })
+    })
+
+    test('message missing in the default language falls back to the expression', async () => {
+      const messages = await validateTrees({ fr: 'Trop d’arbres' })
+      expect(messages).toEqual({ en: 'this < 10', fr: 'Trop d’arbres', es: 'this < 10' })
+    })
+  })
 })
