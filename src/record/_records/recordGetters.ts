@@ -46,7 +46,7 @@ export const isAppInfoChanged =
     )
   }
 
-export const getNodes = (record: ArenaRecord): ArenaDictionary<ArenaRecordNode> => record.nodes ?? {}
+export const getNodes = (record: ArenaRecord): ArenaRecordNodesMap => record.nodes ?? {}
 
 export const getNodesArray = (record: ArenaRecord): ArenaRecordNode[] => Object.values(getNodes(record))
 

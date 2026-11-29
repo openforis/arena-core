@@ -155,5 +155,5 @@ export interface ArenaNodeDef<
 export type ArenaAnyNodeDef = ArenaNodeDef<NodeDefType>
 
 export interface ArenaNodeDefMap {
-  [key: string]: ArenaNodeDef<any>
+  [key: string]: ArenaAnyNodeDef
 }

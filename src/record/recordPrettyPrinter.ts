@@ -1,5 +1,5 @@
-import { ArenaDictionary, TraverseMethod } from '../common'
-import { ArenaRecordNode, RecordNodeValueFormatter, RecordNodes } from '../node'
+import { TraverseMethod } from '../common'
+import { ArenaRecordNode, ArenaRecordNodesMap, RecordNodeValueFormatter, RecordNodes } from '../node'
 import { NodeDefs } from '../nodeDef'
 import { ArenaSurvey, Surveys } from '../survey'
 import { Strings } from '../utils'
@@ -129,7 +129,7 @@ const printNodePath = (params: { survey: ArenaSurvey; record: ArenaRecord; node:
 const printNodesPaths = (params: {
   survey: ArenaSurvey
   record: ArenaRecord
-  nodes: ArenaDictionary<ArenaRecordNode>
+  nodes: ArenaRecordNodesMap
 }): string[] => {
   const { survey, record, nodes } = params
   return Object.values(nodes).map((node) => RecordPrettyPrinter.printNodePath({ survey, record, node }))

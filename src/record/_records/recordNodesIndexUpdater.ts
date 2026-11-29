@@ -125,7 +125,7 @@ class NodesIndexDraft {
  */
 const addNodes =
   (
-    nodes: { [key: string]: ArenaRecordNode },
+    nodes: ArenaRecordNodesMap,
     options: ArenaMutationOptions & { sortNodes?: boolean; allNodes?: ArenaRecordNodesMap } = {}
   ) =>
   (index: RecordNodesIndex): RecordNodesIndex => {

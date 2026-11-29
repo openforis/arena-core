@@ -1,11 +1,11 @@
-import { ArenaRecordNode } from '../../node'
+import { ArenaRecordNode, ArenaRecordNodesMap } from '../../node'
 import { ArenaRecord } from '../record'
 import * as RecordGetters from './recordGetters'
 import { RecordNodesIndexUpdater } from './recordNodesIndexUpdater'
 import { ArenaRecordUpdateOptions, RecordUpdateOptionsDefaults } from './recordUpdateOptions'
 
 export const addNodes =
-  (nodes: { [key: string]: ArenaRecordNode }, options: ArenaRecordUpdateOptions = RecordUpdateOptionsDefaults) =>
+  (nodes: ArenaRecordNodesMap, options: ArenaRecordUpdateOptions = RecordUpdateOptionsDefaults) =>
   (record: ArenaRecord): ArenaRecord => {
     const { sideEffect, updateNodesIndex, sortNodes } = { ...RecordUpdateOptionsDefaults, ...options }
 
@@ -16,7 +16,7 @@ export const addNodes =
 
     // index only the nodes not already indexed with the same parent, node def and hierarchy code
     // (e.g. nodes with only an updated value don't need any index change)
-    const nodesToIndex: { [key: string]: ArenaRecordNode } = {}
+    const nodesToIndex: ArenaRecordNodesMap = {}
     if (updateNodesIndex) {
       for (const [nodeUuid, node] of Object.entries(nodes)) {
         const nodePrev = recordNodes[nodeUuid]

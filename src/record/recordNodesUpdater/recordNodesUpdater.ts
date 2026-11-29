@@ -144,7 +144,7 @@ const getNodeDatesDependentNodes = (params: {
  */
 export const updateNodesDependents = async (
   params: ArenaRecordNodesUpdateParams & {
-    nodes: ArenaDictionary<ArenaRecordNode>
+    nodes: ArenaRecordNodesMap
     nodesToEvaluate?: ArenaRecordNodesMap
   }
 ): Promise<RecordUpdateResult> => {
@@ -217,7 +217,7 @@ export const updateNodesDependents = async (
     const visitedCount = visitedCountByUuid[nodeUuid] ?? 0
 
     if (visitedCount < MAX_DEPENDENTS_VISITING_TIMES) {
-      const nodesUpdatedCurrent: ArenaDictionary<ArenaRecordNode> = {}
+      const nodesUpdatedCurrent: ArenaRecordNodesMap = {}
       for (const dependentsUpdater of dependentsUpdaters) {
         // updaters must run sequentially: each one works on the record (and node) updated by the previous ones
         const node = updateResult.getNodeByUuid(nodeUuid)
