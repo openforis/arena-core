@@ -74,6 +74,20 @@ describe('Record nodes without meta hierarchy', () => {
     expect(Records.isNodeDescendantOf(plotId1, getNode('cluster.plot[1]'))(record)).toBe(false)
   })
 
+  test('sortNodesByDepth', () => {
+    const plotId1 = getNode('cluster.plot[0].plot_id')
+    const plot1 = getNode('cluster.plot[0]')
+    const cluster = getNode('cluster')
+    const nodes = [plotId1, plot1, cluster]
+    expect(Records.sortNodesByDepth(nodes)(record).map((node) => node.uuid)).toEqual([
+      cluster.uuid,
+      plot1.uuid,
+      plotId1.uuid,
+    ])
+    // the specified array is not modified
+    expect(nodes[0].uuid).toBe(plotId1.uuid)
+  })
+
   test('cloneRecord keeps the hierarchy of the nodes', () => {
     const { record: recordCloned } = RecordCloner.cloneRecord({ survey, record, cycleTo: '0' })
     const nodesCloned = Records.getNodesArray(recordCloned)

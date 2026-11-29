@@ -304,6 +304,17 @@ export const isNodeDescendantOf =
   (record: ArenaRecord): boolean =>
     RecordNodesHierarchy.isDescendantOf(node, ancestor.uuid, record.nodes ?? {})
 
+/**
+ * Returns the specified nodes sorted by depth (ancestors first), found going up the parent uuids in the record.
+ * The specified array is not modified.
+ */
+export const sortNodesByDepth =
+  (nodes: ArenaRecordNode[]) =>
+  (record: ArenaRecord): ArenaRecordNode[] => {
+    const getDepth = RecordNodesHierarchy.createNodeDepthGetter(record.nodes ?? {})
+    return [...nodes].sort((nodeA, nodeB) => getDepth(nodeA) - getDepth(nodeB))
+  }
+
 export const visitDescendantsAndSelf =
   (
     node: ArenaRecordNode,
