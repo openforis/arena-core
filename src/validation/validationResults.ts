@@ -9,10 +9,17 @@ const getSeverity = (result: ArenaValidationResult): ValidationSeverity => resul
 
 const getMessages = (result: ArenaValidationResult): ArenaLabels | undefined => result?.messages
 
+/**
+ * Returns the message in the specified language; if missing or empty, falls back to the one in defaultLang (if specified),
+ * then to the first non-empty message.
+ */
 const getMessage =
-  (lang: LanguageCode) =>
-  (result: ArenaValidationResult): string | undefined =>
-    result?.messages?.[lang] ?? Object.values(result?.messages ?? {})[0] // fallback to first message if the requested language is not available
+  (lang: LanguageCode, defaultLang?: LanguageCode) =>
+  (result: ArenaValidationResult): string | undefined => {
+    const messages = result?.messages ?? {}
+    const candidates = [messages[lang], defaultLang ? messages[defaultLang] : undefined, ...Object.values(messages)]
+    return candidates.find((message) => message != null && message.trim().length > 0)
+  }
 
 const hasMessages = (result: ArenaValidationResult): boolean =>
   result?.messages != null && Object.keys(result.messages).length > 0
