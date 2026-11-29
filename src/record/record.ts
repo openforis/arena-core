@@ -1,5 +1,5 @@
 import { ArenaAppInfo } from '../app'
-import { ArenaRecordNode } from '../node'
+import { ArenaRecordNodesMap } from '../node'
 import { ArenaValidation } from '../validation'
 
 export const RECORD_STEP_DEFAULT = '1'
@@ -39,7 +39,7 @@ export interface ArenaRecord {
   dateCreated?: string
   dateModified?: string
   id?: number
-  nodes?: { [uuid: string]: ArenaRecordNode }
+  nodes?: ArenaRecordNodesMap
   ownerEmail?: string
   ownerName: string
   ownerRole?: string

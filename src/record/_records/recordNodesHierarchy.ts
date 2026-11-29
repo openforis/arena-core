@@ -1,12 +1,10 @@
-import { ArenaRecordNode } from '../../node'
-
-type NodesByUuid = { [uuid: string]: ArenaRecordNode }
+import { ArenaRecordNode, ArenaRecordNodesMap } from '../../node'
 
 /**
  * Returns the uuids of the ancestors of the specified node (root first), found going up the parent uuids.
  * It stops at the first ancestor not found among the specified nodes.
  */
-export const getAncestorUuids = (node: ArenaRecordNode, nodesByUuid: NodesByUuid): string[] => {
+export const getAncestorUuids = (node: ArenaRecordNode, nodesByUuid: ArenaRecordNodesMap): string[] => {
   const ancestorUuids: string[] = []
   let parentUuid = node.parentUuid
   while (parentUuid) {
@@ -19,7 +17,11 @@ export const getAncestorUuids = (node: ArenaRecordNode, nodesByUuid: NodesByUuid
 /**
  * Returns true if the ancestor is found going up the parent uuids of the specified node.
  */
-export const isDescendantOf = (node: ArenaRecordNode, ancestorUuid: string, nodesByUuid: NodesByUuid): boolean => {
+export const isDescendantOf = (
+  node: ArenaRecordNode,
+  ancestorUuid: string,
+  nodesByUuid: ArenaRecordNodesMap
+): boolean => {
   let parentUuid = node.parentUuid
   while (parentUuid) {
     if (parentUuid === ancestorUuid) return true
@@ -32,7 +34,7 @@ export const isDescendantOf = (node: ArenaRecordNode, ancestorUuid: string, node
  * Creates a function returning the depth of a node (number of ancestors), found going up the parent uuids.
  * The depths are cached: use it to compare many nodes (e.g. when sorting them).
  */
-export const createNodeDepthGetter = (nodesByUuid: NodesByUuid): ((node: ArenaRecordNode) => number) => {
+export const createNodeDepthGetter = (nodesByUuid: ArenaRecordNodesMap): ((node: ArenaRecordNode) => number) => {
   const depthByUuid = new Map<string, number>()
   const getDepth = (node: ArenaRecordNode): number => {
     const cached = depthByUuid.get(node.uuid)
