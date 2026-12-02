@@ -9,6 +9,8 @@ export enum ChainStatusExec {
 }
 
 export interface ArenaChainProps {
+  // unique among the chains of a survey; used to name the files generated for the chain (e.g. the R project folder)
+  name?: string
   cycles?: string[]
   descriptions?: ArenaLabels
   labels?: ArenaLabels
