@@ -65,6 +65,46 @@ describe('Record nodes updater - default values', () => {
     expect(dependentNode.value).toBe(8)
   })
 
+  test('Default value referencing a sibling attribute with "this" (backward compatibility)', async () => {
+    const survey = await new SurveyBuilder(
+      user,
+      entityDef(
+        'root_entity',
+        integerDef('identifier').key(),
+        integerDef('some_number'),
+        integerDef('some_number_double').defaultValue('this.some_number * 2')
+      )
+    ).build()
+
+    const record = new RecordBuilder(
+      user,
+      survey,
+      entity(
+        'root_entity',
+        attribute('identifier', 10),
+        attribute('some_number', 2),
+        attribute('some_number_double', null)
+      )
+    ).build()
+
+    const nodeToUpdate = TestUtils.getNodeByPath({ survey, record, path: 'root_entity.some_number' })
+    const nodeUpdated = { ...nodeToUpdate, value: 4 }
+    const recordUpdated = Records.addNode(nodeUpdated)(record)
+
+    const updateResult = await RecordNodesUpdater.updateNodesDependents({
+      user,
+      survey,
+      record: recordUpdated,
+      nodes: { [nodeToUpdate.uuid]: nodeUpdated },
+    })
+    const dependentNode = TestUtils.getNodeByPath({
+      survey,
+      record: updateResult.record,
+      path: 'root_entity.some_number_double',
+    })
+    expect(dependentNode.value).toBe(8)
+  })
+
   test('Default value replaces the previous value (props of the previous value not kept)', async () => {
     const survey = await new SurveyBuilder(
       user,

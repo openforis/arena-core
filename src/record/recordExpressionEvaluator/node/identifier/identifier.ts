@@ -60,19 +60,24 @@ const evaluateIdentifierOnNode = (params: {
   if (valueProp !== undefined) {
     return valueProp
   }
+  const nodeDefReferenced = Surveys.findNodeDefByName({ survey, name: propName })
+
   if (NodeDefs.isAttribute(nodeDefObject)) {
     // node value prop (Arena specific value property)
     if (RecordNodeValues.isValueProp({ nodeDef: nodeDefObject, prop: propName })) {
       return RecordNodeValues.getNodeValueProp({ nodeDef: nodeDefObject, node: nodeObject, prop: propName })
-    } else {
+    }
+    const parentNode = nodeObject.parentUuid ? Records.getNodeByUuid(nodeObject.parentUuid)(record) : undefined
+    if (!nodeDefReferenced || !parentNode) {
       throw new SystemError(SystemErrorKeys.expression.invalidAttributeValuePropertyName, {
         attributeName: NodeDefs.getName(nodeDefObject),
         propName,
       })
     }
+    // backward compatibility (before v3.2.3 "this" was the parent entity in default values, e.g. this.sibling_attr):
+    // the node def is looked up from the parent entity; NodeDefExpressionValidator rejects these expressions
+    return evaluateIdentifierOnNode({ ...params, nodeObject: parentNode })
   }
-
-  const nodeDefReferenced = Surveys.findNodeDefByName({ survey, name: propName })
 
   if (!nodeDefReferenced) {
     throw new SystemError(SystemErrorKeys.expression.identifierNotFound, { name: propName })

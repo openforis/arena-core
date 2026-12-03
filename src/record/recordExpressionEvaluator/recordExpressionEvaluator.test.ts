@@ -262,6 +262,9 @@ describe('RecordExpressionEvaluator', () => {
     { expression: 'parent(this)', node: 'plot[0].plot_multiple_number[1]', result: () => getNode('cluster.plot[0]') },
     { expression: 'index(this)', node: 'plot[0].plot_multiple_number[1]', result: 1 },
     { expression: 'parent(this).plot_id', node: 'plot[1].plot_location', result: 2 },
+    // backward compatibility: node defs referenced from an attribute are looked up from its parent entity
+    { expression: 'this.cluster_id', node: 'remarks', result: 12 },
+    { expression: 'this.plot_id', node: 'plot[1].plot_location', result: 2 },
     {
       expression: 'this.invalidProp',
       node: 'plot[0].plot_multiple_number[1]',
