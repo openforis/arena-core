@@ -74,8 +74,9 @@ const evaluateIdentifierOnNode = (params: {
         propName,
       })
     }
-    // backward compatibility (before v3.2.3 "this" was the parent entity in default values, e.g. this.sibling_attr):
-    // the node def is looked up from the parent entity; NodeDefExpressionValidator rejects these expressions
+    // TODO workaround (added in December 2026), remove in some months (~mid 2027), once surveys using
+    // this.sibling_attr in default values (before v3.2.3 "this" there was the parent entity) have been fixed:
+    // the node def is looked up from the parent entity; NodeDefExpressionValidator already rejects these expressions
     return evaluateIdentifierOnNode({ ...params, nodeObject: parentNode })
   }
 
