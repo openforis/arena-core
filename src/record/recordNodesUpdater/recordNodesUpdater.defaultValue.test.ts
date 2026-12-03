@@ -19,15 +19,11 @@ describe('Record nodes updater - default values', () => {
     user = createTestAdminUser()
   }, 10000)
 
-  test('Default value update (read-only attribute)', async () => {
+  // updates some_number (2 => 4) and returns the update result and the dependent some_number_double node
+  const updateSomeNumber = async (someNumberDoubleDef: ReturnType<typeof integerDef>) => {
     const survey = await new SurveyBuilder(
       user,
-      entityDef(
-        'root_entity',
-        integerDef('identifier').key(),
-        integerDef('some_number'),
-        integerDef('some_number_double').readOnly().defaultValue('some_number * 2')
-      )
+      entityDef('root_entity', integerDef('identifier').key(), integerDef('some_number'), someNumberDoubleDef)
     ).build()
 
     const record = new RecordBuilder(
@@ -52,16 +48,29 @@ describe('Record nodes updater - default values', () => {
       nodes: { [nodeToUpdate.uuid]: nodeUpdated },
       dateModified: '2100-01-01T00:00:00.000Z',
     })
-    expect(updateResult).not.toBeNull()
-    // updated attribute, dependent attribute and root entity (date modified)
-    expect(Object.values(updateResult.nodes)).toHaveLength(3)
-
     const dependentNode = TestUtils.getNodeByPath({
       survey,
       record: updateResult.record,
       path: 'root_entity.some_number_double',
     })
+    return { updateResult, dependentNode }
+  }
+
+  test('Default value update (read-only attribute)', async () => {
+    const { updateResult, dependentNode } = await updateSomeNumber(
+      integerDef('some_number_double').readOnly().defaultValue('some_number * 2')
+    )
+    expect(updateResult).not.toBeNull()
+    // updated attribute, dependent attribute and root entity (date modified)
+    expect(Object.values(updateResult.nodes)).toHaveLength(3)
     expect(dependentNode).not.toBeNull()
+    expect(dependentNode.value).toBe(8)
+  })
+
+  test('Default value referencing a sibling attribute with "this" (backward compatibility)', async () => {
+    const { dependentNode } = await updateSomeNumber(
+      integerDef('some_number_double').defaultValue('this.some_number * 2')
+    )
     expect(dependentNode.value).toBe(8)
   })
 

@@ -1,5 +1,8 @@
 import { ArenaMemberExpression } from '../../expression'
 import { MemberEvaluator } from '../../expression/javascript/node/member'
+import { NodeDefs } from '../../nodeDef/nodeDefs'
+import { SystemError } from '../../error'
+import { ValidatorErrorKeys } from '../../validation'
 import { NodeDefExpressionContext } from '../context'
 
 const isNodeDef = (obj: any) => obj && typeof obj === 'object' && 'uuid' in obj
@@ -41,13 +44,26 @@ export class NodeDefMemberEvaluator extends MemberEvaluator<NodeDefExpressionCon
 
     const propertyNodeDefContext = this.determinePropertyNodeDefContext(objectEval)
 
-    return this.evaluator.evaluateNode(property, {
+    const propertyEval = await this.evaluator.evaluateNode(property, {
       ...this.context,
       object: objectEval,
       nodeDefContext: propertyNodeDefContext,
       selfReferenceAllowed: true,
       memberProperty: true,
     })
+    // attributes have no child nodes (e.g. this.sibling_attr): only value props (e.g. coordinate.x) or native ones
+    if (
+      isNodeDef(objectEval) &&
+      NodeDefs.isAttribute(objectEval) &&
+      isNodeDef(propertyEval) &&
+      propertyEval !== objectEval
+    ) {
+      throw new SystemError(ValidatorErrorKeys.expressions.cannotGetChildOfAttribute, {
+        childName: propertyEval.props?.name,
+        parentName: objectEval.props?.name,
+      })
+    }
+    return propertyEval
   }
 
   determinePropertyNodeDefContext(objectEval: any): any {
