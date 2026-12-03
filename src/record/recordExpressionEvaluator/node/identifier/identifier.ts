@@ -60,19 +60,25 @@ const evaluateIdentifierOnNode = (params: {
   if (valueProp !== undefined) {
     return valueProp
   }
+  const nodeDefReferenced = Surveys.findNodeDefByName({ survey, name: propName })
+
   if (NodeDefs.isAttribute(nodeDefObject)) {
     // node value prop (Arena specific value property)
     if (RecordNodeValues.isValueProp({ nodeDef: nodeDefObject, prop: propName })) {
       return RecordNodeValues.getNodeValueProp({ nodeDef: nodeDefObject, node: nodeObject, prop: propName })
-    } else {
+    }
+    const parentNode = nodeObject.parentUuid ? Records.getNodeByUuid(nodeObject.parentUuid)(record) : undefined
+    if (!nodeDefReferenced || !parentNode) {
       throw new SystemError(SystemErrorKeys.expression.invalidAttributeValuePropertyName, {
         attributeName: NodeDefs.getName(nodeDefObject),
         propName,
       })
     }
+    // TODO workaround (added in December 2026), remove in some months (~mid 2027), once surveys using
+    // this.sibling_attr in default values (before v3.2.3 "this" there was the parent entity) have been fixed:
+    // the node def is looked up from the parent entity; NodeDefExpressionValidator already rejects these expressions
+    return evaluateIdentifierOnNode({ ...params, nodeObject: parentNode })
   }
-
-  const nodeDefReferenced = Surveys.findNodeDefByName({ survey, name: propName })
 
   if (!nodeDefReferenced) {
     throw new SystemError(SystemErrorKeys.expression.identifierNotFound, { name: propName })

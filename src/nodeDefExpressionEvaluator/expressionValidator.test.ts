@@ -5,8 +5,9 @@ import { ArenaSurvey, Surveys } from '../survey'
 import { NodeDefExpressionValidator } from './validator'
 import { ExtraPropDataType } from '../extraProp'
 import { createTestAdminUser } from '../tests/data'
+import { ValidatorErrorKeys } from '../validation'
 
-const { booleanDef, dateDef, decimalDef, entityDef, integerDef, taxonDef, taxon, taxonomy, textDef } =
+const { booleanDef, coordinateDef, dateDef, decimalDef, entityDef, integerDef, taxonDef, taxon, taxonomy, textDef } =
   SurveyObjectBuilders
 
 type Query = {
@@ -34,6 +35,7 @@ describe('NodeDefExpressionValidator', () => {
         dateDef('end_date'),
         dateDef('end_date'),
         textDef('remarks'),
+        coordinateDef('location'),
         entityDef(
           'plot',
           integerDef('plot_id').key(),
@@ -136,6 +138,13 @@ describe('NodeDefExpressionValidator', () => {
       itemsFilter: true,
       validationResult: false,
     },
+    // attribute members: value props and native props only, no node defs (attributes have no children)
+    { expression: 'this.accuracy <= 10', nodeDef: 'location', validationResult: true },
+    { expression: 'location.x > 0', nodeDef: 'remarks', validationResult: true, referencedNodeDefNames: ['location'] },
+    { expression: 'this.length > 2', nodeDef: 'remarks', validationResult: true },
+    { expression: 'this.cluster_id', nodeDef: 'remarks', validationResult: false },
+    { expression: 'this.plot_id', nodeDef: 'tree_id', validationResult: false },
+    { expression: 'remarks.cluster_id', nodeDef: 'tree_height', validationResult: false },
     // dateTimeDiff
     {
       expression: `dateTimeDiff('2025-01-01')`,
@@ -186,5 +195,16 @@ describe('NodeDefExpressionValidator', () => {
       referencedNodeDefNames.sort()
       expect(referencedNodeDefNamesExpected).toEqual(referencedNodeDefNames)
     })
+  })
+
+  test('this.sibling_attr: cannot get child of attribute', async () => {
+    const { validationResult } = await new NodeDefExpressionValidator().validate({
+      expression: 'this.cluster_id + 1',
+      survey,
+      nodeDefCurrent: Surveys.getNodeDefByName({ survey, name: 'remarks' }),
+    })
+    expect(validationResult.valid).toBe(false)
+    expect(validationResult.key).toBe(ValidatorErrorKeys.expressions.cannotGetChildOfAttribute)
+    expect(validationResult.params).toEqual({ childName: 'cluster_id', parentName: 'remarks' })
   })
 })
