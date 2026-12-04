@@ -4,7 +4,7 @@
     "name": "OpenForis",
     "email": "openforis.arena@gmail.com"
   },
-  "version": "3.2.8",
+  "version": "3.2.9",
   "description": "Arena core module",
   "repository": {
     "type": "git",
@@ -30,26 +30,26 @@
     "eslint": "^10.16.0",
     "husky": "^9.1.7",
     "jest": "^30.5.2",
-    "lint-staged": "^17.6.2",
+    "lint-staged": "^17.6.3",
     "pinst": "^3.0.0",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "ts-jest": "^29.4.15",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "typescript-eslint": "^8.74.0"
   },
   "dependencies": {
     "@jsep-plugin/regex": "^1.1.0",
-    "@turf/bearing": "^7.4.0",
-    "@turf/destination": "^7.4.0",
-    "@turf/distance": "^7.4.0",
-    "@turf/point-to-polygon-distance": "^7.4.0",
+    "@turf/bearing": "^7.5.1",
+    "@turf/destination": "^7.5.1",
+    "@turf/distance": "^7.5.1",
+    "@turf/point-to-polygon-distance": "^7.5.1",
     "@types/geojson": "^7946.0.16",
     "bignumber.js": "^11.1.5",
     "change-case": "^5.4.4",
     "dayjs": "^1.11.23",
     "es-toolkit": "^1.53.2",
     "jsep": "^1.6.0",
-    "n2words": "^6.3.1",
+    "n2words": "^6.4.0",
     "proj4": "^2.23.0",
     "uuid": "^14.0.3"
   },
@@ -83,6 +83,7 @@
     "jest-config/glob": "^14.0.6",
     "jest-runtime/glob": "^14.0.6",
     "test-exclude/glob": "^14.0.6",
-    "test-exclude/minimatch": "^11.0.9"
+    "test-exclude/minimatch": "^11.0.9",
+    "node-gyp/tar": "^8.1.2"
   }
 }
