@@ -4,7 +4,7 @@ import { ArenaLabels, LanguageCode } from '../language'
 import type { ArenaAreaOfInterestDescriptor } from '../geo'
 import { ArenaSRS } from '../srs'
 
-import { ArenaAnyNodeDef } from '../nodeDef'
+import { ArenaNodeDefMap } from '../nodeDef'
 import { ArenaCategory } from '../category'
 import { ArenaTaxonomy } from '../taxonomy'
 import { ArenaSurveyRefData } from './refData/refData'
@@ -143,7 +143,7 @@ export interface ArenaSurvey extends ArenaObject<ArenaSurveyProps> {
   datePublished?: string
   dependencyGraph?: ArenaSurveyDependencyGraph
   draft: boolean
-  nodeDefs?: { [nodeDefUuid: string]: ArenaAnyNodeDef }
+  nodeDefs?: ArenaNodeDefMap
   ownerUuid: string
   published: boolean
   readonly id?: number

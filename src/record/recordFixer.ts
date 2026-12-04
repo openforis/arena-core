@@ -1,4 +1,4 @@
-import { ArenaRecordNode, RecordNodeFactory, RecordNodes } from '../node'
+import { ArenaRecordNode, ArenaRecordNodesMap, RecordNodeFactory, RecordNodes } from '../node'
 import { ArenaNodeDef, ArenaNodeDefCode, NodeDefs, NodeDefType } from '../nodeDef'
 import { ArenaSurvey, Surveys } from '../survey'
 import { Objects } from '../utils'
@@ -142,7 +142,7 @@ const fixRecord = (params: { survey: ArenaSurvey; record: ArenaRecord; sideEffec
   }
 
   // 2. fix the remaining nodes (read from the updated record, without the deleted nodes); add them all at once
-  const nodesUpdated: { [key: string]: ArenaRecordNode } = {}
+  const nodesUpdated: ArenaRecordNodesMap = {}
   for (const node of Records.getNodesArray(result.record)) {
     const nodeDef = Surveys.getNodeDefByUuid({ survey, uuid: node.nodeDefUuid })
     // remove status flags

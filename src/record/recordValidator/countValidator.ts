@@ -1,4 +1,4 @@
-import { ArenaRecordNode, ArenaRecordNodePointer, RecordNodes } from '../../node'
+import { ArenaRecordNode, ArenaRecordNodePointer, ArenaRecordNodesMap, RecordNodes } from '../../node'
 import { ArenaAnyNodeDef, NodeDefs } from '../../nodeDef'
 import { Records } from '../records'
 import { ArenaValidation, ValidationFactory, ValidationResultFactory, ValidationSeverity } from '../../validation'
@@ -145,7 +145,7 @@ const validateChildrenCountNodesArray = (params: {
 const validateChildrenCountNodes = (params: {
   survey: ArenaSurvey
   record: ArenaRecord
-  nodes: { [key: string]: ArenaRecordNode }
+  nodes: ArenaRecordNodesMap
 }): ArenaValidationFields => validateChildrenCountNodesArray({ ...params, nodesArray: Object.values(params.nodes) })
 
 export const CountValidator = {

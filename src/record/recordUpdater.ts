@@ -1,4 +1,3 @@
-import { ArenaDictionary } from '../common'
 import { SystemError, SystemErrorKeys } from '../error'
 import { ArenaRecordNode, ArenaRecordNodePointer, ArenaRecordNodesMap } from '../node'
 import { ArenaNodeDef, NodeDefs } from '../nodeDef'
@@ -68,7 +67,7 @@ const _updateAppInfo = (
 
 const _onRecordNodesCreateOrUpdate = async (
   paramsIn: ArenaRecordNodesUpdateParams & {
-    nodes: ArenaDictionary<ArenaRecordNode>
+    nodes: ArenaRecordNodesMap
     additionalNodesToValidate?: ArenaRecordNodesMap
   }
 ): Promise<RecordUpdateResult> => {
