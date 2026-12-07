@@ -1,7 +1,7 @@
 import { describe, expect, test } from '@jest/globals'
 
 import { AuthGroupName, UserFactory } from '../auth'
-import { ArenaMessage, MessageNotificationType, MessageStatus, MessageTargetUserType } from './message'
+import { ArenaMessage, MessageNotificationType, MessageSeverity, MessageStatus, MessageTargetUserType } from './message'
 import { Messages } from './messages'
 
 const user = { ...UserFactory.createInstance({ email: 'user@arena.org', name: 'user' }), authGroups: [] }
@@ -52,5 +52,28 @@ describe('Messages.isTargetingUser', () => {
   test('excluded user is not targeted', () => {
     const message = createMessage({ targetExcludedUserEmails: [user.email] })
     expect(Messages.isTargetingUser(user)(message)).toBe(false)
+  })
+})
+
+describe('Messages severity', () => {
+  test('defaults to info when not set', () => {
+    expect(Messages.getSeverity(createMessage())).toBe(MessageSeverity.Info)
+  })
+
+  test('defaults to info when not valid', () => {
+    const message = createMessage({ severity: 'unknown' as MessageSeverity })
+    expect(Messages.getSeverity(message)).toBe(MessageSeverity.Info)
+  })
+
+  test('assocSeverity sets the severity without changing the original message', () => {
+    const message = createMessage()
+    const messageUpdated = Messages.assocSeverity(MessageSeverity.Critical)(message)
+    expect(Messages.getSeverity(messageUpdated)).toBe(MessageSeverity.Critical)
+    expect(Messages.getSeverity(message)).toBe(MessageSeverity.Info)
+  })
+
+  test('is not cleared as a hidden prop', () => {
+    const message = createMessage({ severity: MessageSeverity.Warning })
+    expect(Messages.getSeverity(Messages.clearHiddenProps(message))).toBe(MessageSeverity.Warning)
   })
 })
