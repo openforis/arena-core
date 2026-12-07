@@ -20,6 +20,13 @@ export enum MessageNotificationType {
   PushNotification = 'push_notification',
 }
 
+// how important a message is: the apps can show it differently (e.g. color, icon) according to it
+export enum MessageSeverity {
+  Info = 'info',
+  Warning = 'warning',
+  Critical = 'critical',
+}
+
 export enum MessagePropsKey {
   subject = 'subject',
   body = 'body',
@@ -31,6 +38,7 @@ export enum MessagePropsKey {
   notificationTypes = 'notificationTypes',
   dateScheduledAt = 'dateScheduledAt',
   dateValidUntil = 'dateValidUntil',
+  severity = 'severity',
 }
 
 export type MessageProps = {
@@ -44,6 +52,7 @@ export type MessageProps = {
   [MessagePropsKey.notificationTypes]: MessageNotificationType[]
   [MessagePropsKey.dateScheduledAt]?: Date
   [MessagePropsKey.dateValidUntil]?: Date
+  [MessagePropsKey.severity]?: MessageSeverity
 }
 
 /**

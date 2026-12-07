@@ -2,7 +2,14 @@ import { AuthGroupName, ArenaUser, Users, UserTitle } from '../auth'
 import type { ArenaI18n } from '../common'
 import { Objects } from '../utils'
 
-import { ArenaMessage, MessageNotificationType, MessagePropsKey, MessageStatus, MessageTargetUserType } from './message'
+import {
+  ArenaMessage,
+  MessageNotificationType,
+  MessagePropsKey,
+  MessageSeverity,
+  MessageStatus,
+  MessageTargetUserType,
+} from './message'
 
 const hiddenProps = [
   MessagePropsKey.targetUserEmails,
@@ -22,6 +29,12 @@ const getDateScheduledAt = (message: ArenaMessage): Date | undefined => message.
 
 const getNotificationTypes = (message: ArenaMessage): MessageNotificationType[] =>
   message.props?.notificationTypes ?? []
+
+// messages without a (valid) severity, e.g. created before it was introduced, are informative
+const getSeverity = (message: ArenaMessage): MessageSeverity => {
+  const severity = message.props?.severity
+  return severity && Object.values(MessageSeverity).includes(severity) ? severity : MessageSeverity.Info
+}
 
 const getSubject = (message: ArenaMessage): string | undefined => message.props?.subject
 
@@ -59,6 +72,11 @@ const assocNotificationTypes =
   (notificationTypes: MessageNotificationType[]) =>
   (message: ArenaMessage): ArenaMessage =>
     assocProp(MessagePropsKey.notificationTypes, notificationTypes)(message)
+
+const assocSeverity =
+  (severity: MessageSeverity) =>
+  (message: ArenaMessage): ArenaMessage =>
+    assocProp(MessagePropsKey.severity, severity)(message)
 
 const assocTargetAppIds =
   (targetAppIds: string[]) =>
@@ -164,6 +182,7 @@ export const Messages = {
   getDateScheduledAt,
   getDateValidUntil,
   getNotificationTypes,
+  getSeverity,
   getSubject,
   getBody,
   getTargetAppIds,
@@ -174,6 +193,7 @@ export const Messages = {
   assocSubject,
   assocBody,
   assocNotificationTypes,
+  assocSeverity,
   assocTargetAppIds,
   assocTargetUserTypes,
   assocTargetUserEmails,
