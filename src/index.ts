@@ -127,7 +127,14 @@ export type { ArenaLabels } from './language'
 export type { ArenaLogger } from './logger'
 
 export type { ArenaMessage } from './message'
-export { MessageNotificationType, MessagePropsKey, MessageStatus, MessageTargetUserType, Messages } from './message'
+export {
+  MessageNotificationType,
+  MessagePropsKey,
+  MessageSeverity,
+  MessageStatus,
+  MessageTargetUserType,
+  Messages,
+} from './message'
 
 export {
   RecordNodeFactory,
