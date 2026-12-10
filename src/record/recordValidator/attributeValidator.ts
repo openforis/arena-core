@@ -1,6 +1,5 @@
-import { ArenaDictionary } from '../../common'
 import { ArenaLabels } from '../../language'
-import { ArenaRecordNode, RecordNodeKeys, RecordNodes, RecordNodeValues } from '../../node'
+import { ArenaRecordNode, ArenaRecordNodesMap, RecordNodeKeys, RecordNodes, RecordNodeValues } from '../../node'
 import { ArenaAnyNodeDef, ArenaNodeDefExpression, NodeDefs } from '../../nodeDef'
 import { ArenaSurvey, Surveys } from '../../survey'
 import { SurveyDependencyType } from '../../survey/survey'
@@ -37,7 +36,7 @@ export interface ArenaAttributeValidatorParams extends ArenaRecordValidatorParam
 }
 
 export interface ArenaAttributesValidatorParams extends ArenaRecordValidatorParams {
-  nodes: ArenaDictionary<ArenaRecordNode>
+  nodes: ArenaRecordNodesMap
 }
 
 export interface ArenaSortedAttributesValidatorParams extends ArenaRecordValidatorParams {

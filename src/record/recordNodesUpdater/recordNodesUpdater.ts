@@ -1,7 +1,7 @@
 import { Dates, Queue } from '../../utils'
 
 import { ArenaDictionary } from '../../common'
-import { ArenaRecordNode, ArenaRecordNodesMap, RecordNodes } from '../../node'
+import { ArenaRecordNode, ArenaRecordNodesMap } from '../../node'
 import { NodeDefCountType, NodeDefs } from '../../nodeDef'
 import { ArenaSurvey, SurveyDependencyType, Surveys } from '../../survey'
 import {
@@ -75,9 +75,16 @@ const updateAncestorsDateModified = (params: {
 }): ArenaRecordNode[] => {
   const { node, updateResult, dateModified, sideEffect } = params
   const ancestorsUpdated: ArenaRecordNode[] = []
-  for (const ancestorUuid of RecordNodes.getHierarchy(node)) {
+  // ancestors found going up the parent uuids, in the update result or in the record
+  let ancestorUuid = node.parentUuid
+  while (ancestorUuid) {
     const ancestor = updateResult.getNodeByUuid(ancestorUuid) ?? getNodeByUuid(ancestorUuid)(updateResult.record)
-    if (!ancestor || ancestor.deleted || ancestor.dateModified === dateModified) continue
+    if (!ancestor) break
+    const parentUuid = ancestor.parentUuid
+    if (ancestor.deleted || ancestor.dateModified === dateModified) {
+      ancestorUuid = parentUuid
+      continue
+    }
 
     const ancestorAlreadyUpdated = !!updateResult.getNodeByUuid(ancestorUuid)
     const ancestorUpdated = sideEffect ? ancestor : { ...ancestor }
@@ -88,6 +95,7 @@ const updateAncestorsDateModified = (params: {
       updateResult.dateModifiedOnlyNodeUuids.add(ancestorUuid)
     }
     ancestorsUpdated.push(ancestorUpdated)
+    ancestorUuid = parentUuid
   }
   return ancestorsUpdated
 }
@@ -136,7 +144,7 @@ const getNodeDatesDependentNodes = (params: {
  */
 export const updateNodesDependents = async (
   params: ArenaRecordNodesUpdateParams & {
-    nodes: ArenaDictionary<ArenaRecordNode>
+    nodes: ArenaRecordNodesMap
     nodesToEvaluate?: ArenaRecordNodesMap
   }
 ): Promise<RecordUpdateResult> => {
@@ -209,7 +217,7 @@ export const updateNodesDependents = async (
     const visitedCount = visitedCountByUuid[nodeUuid] ?? 0
 
     if (visitedCount < MAX_DEPENDENTS_VISITING_TIMES) {
-      const nodesUpdatedCurrent: ArenaDictionary<ArenaRecordNode> = {}
+      const nodesUpdatedCurrent: ArenaRecordNodesMap = {}
       for (const dependentsUpdater of dependentsUpdaters) {
         // updaters must run sequentially: each one works on the record (and node) updated by the previous ones
         const node = updateResult.getNodeByUuid(nodeUuid)
