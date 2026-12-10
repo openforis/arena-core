@@ -104,7 +104,7 @@ describe('Survey NodeDefsFixer', () => {
     const updatedNodeDefsArray = Object.values(updatedNodeDefs)
     expect(Object.values(nodeDefs)).toHaveLength(7)
     expect(updatedNodeDefsArray).toHaveLength(1)
-    const updatedNodeDef = updatedNodeDefsArray[0]
+    const updatedNodeDef = updatedNodeDefsArray[0] as ArenaNodeDefEntity
     expect(NodeDefs.getName(updatedNodeDef)).toBe('cluster')
 
     const plotDef = Surveys.getNodeDefByName({ survey, name: 'plot' })
@@ -122,7 +122,7 @@ describe('Survey NodeDefsFixer', () => {
     const updatedNodeDefsArray = Object.values(updatedNodeDefs)
     expect(Object.values(nodeDefs)).toHaveLength(7)
     expect(updatedNodeDefsArray).toHaveLength(1)
-    const updatedNodeDef = updatedNodeDefsArray[0]
+    const updatedNodeDef = updatedNodeDefsArray[0] as ArenaNodeDefEntity
     expect(NodeDefs.getName(updatedNodeDef)).toBe('cluster')
 
     expect(NodeDefs.getLayoutChildren(cycle)(updatedNodeDef)).toHaveLength(2)
