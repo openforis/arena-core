@@ -23,19 +23,19 @@
   "devDependencies": {
     "@jest/globals": "^30.5.2",
     "@types/jest": "^30.0.0",
-    "@types/node": "^26.6.11",
-    "@typescript-eslint/eslint-plugin": "^8.74.0",
-    "@typescript-eslint/parser": "^8.74.0",
+    "@types/node": "^26.6.12",
+    "@typescript-eslint/eslint-plugin": "^8.75.0",
+    "@typescript-eslint/parser": "^8.75.0",
     "@typescript/native": "npm:typescript@7.0.2",
-    "eslint": "^10.16.0",
+    "eslint": "^10.17.0",
     "husky": "^9.1.7",
     "jest": "^30.5.2",
-    "lint-staged": "^17.6.3",
+    "lint-staged": "^17.7.0",
     "pinst": "^3.0.0",
     "prettier": "^3.10.2",
     "ts-jest": "^29.4.15",
     "typescript": "npm:@typescript/typescript6@6.0.2",
-    "typescript-eslint": "^8.74.0"
+    "typescript-eslint": "^8.75.0"
   },
   "dependencies": {
     "@jsep-plugin/regex": "^1.1.0",
@@ -47,7 +47,7 @@
     "bignumber.js": "^11.1.5",
     "change-case": "^5.4.4",
     "dayjs": "^1.11.23",
-    "es-toolkit": "^1.53.2",
+    "es-toolkit": "^1.54.0",
     "jsep": "^1.6.0",
     "n2words": "^6.4.0",
     "proj4": "^2.23.0",
@@ -83,7 +83,7 @@
     "jest-config/glob": "^14.0.6",
     "jest-runtime/glob": "^14.0.6",
     "test-exclude/glob": "^14.0.6",
-    "test-exclude/minimatch": "^11.0.9",
-    "node-gyp/tar": "^8.1.2"
+    "test-exclude/minimatch": "^11.0.13",
+    "node-gyp/tar": "^8.1.8"
   }
 }
