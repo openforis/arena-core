@@ -1,3 +1,4 @@
+import { ArenaUuid } from '../common'
 export enum MessageStatus {
   Draft = 'draft',
   Sent = 'sent',
@@ -47,7 +48,7 @@ export type MessageProps = {
   [MessagePropsKey.targetAppIds]: string[]
   [MessagePropsKey.targetUserTypes]: MessageTargetUserType[]
   [MessagePropsKey.targetUserEmails]?: string[]
-  [MessagePropsKey.targetUserUuids]?: string[]
+  [MessagePropsKey.targetUserUuids]?: ArenaUuid[]
   [MessagePropsKey.targetExcludedUserEmails]?: string[]
   [MessagePropsKey.notificationTypes]: MessageNotificationType[]
   [MessagePropsKey.dateScheduledAt]?: Date
@@ -59,10 +60,10 @@ export type MessageProps = {
  * Represents a message record in the database.
  */
 export type ArenaMessage = {
-  uuid: string
+  uuid: ArenaUuid
   status: MessageStatus
   props?: MessageProps
-  createdByUserUuid: string
+  createdByUserUuid: ArenaUuid
   dateCreated?: Date
   dateModified?: Date
 }

@@ -6,7 +6,7 @@ import { getValueEqualityKey } from '../../node/nodeValues'
 import { ArenaValidationResult, ValidationResultFactory, ValidationSeverity } from '../../validation'
 import { ArenaSurvey, Surveys } from '../../survey'
 
-import { ArenaDictionary } from '../../common'
+import { ArenaDictionary, ArenaUuid } from '../../common'
 import { Objects } from '../../utils'
 
 /**
@@ -25,9 +25,9 @@ type SiblingEntitiesKeysIndex = {
  * and compare them S times with the key values of every sibling.
  */
 export type EntityKeysCache = {
-  keyDefsByEntityDefUuid: Map<string, ArenaAnyNodeDef[]>
-  keyValuesByEntityUuid: Map<string, ArenaDictionary<any>>
-  equalityKeyByEntityUuid: Map<string, string | undefined>
+  keyDefsByEntityDefUuid: Map<ArenaUuid, ArenaAnyNodeDef[]>
+  keyValuesByEntityUuid: Map<ArenaUuid, ArenaDictionary<any>>
+  equalityKeyByEntityUuid: Map<ArenaUuid, string | undefined>
   siblingEntitiesKeysIndexByParentAndDefUuid: Map<string, SiblingEntitiesKeysIndex>
 }
 
@@ -113,7 +113,7 @@ const _getSiblingEntitiesKeysIndex = (params: {
   survey: ArenaSurvey
   record: ArenaRecord
   nodeParent: ArenaRecordNode
-  entityDefUuid: string
+  entityDefUuid: ArenaUuid
   keyDefs: ArenaAnyNodeDef[]
   cache: EntityKeysCache
 }): SiblingEntitiesKeysIndex => {

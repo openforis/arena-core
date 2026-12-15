@@ -1,13 +1,13 @@
 import { DEFAULT_SRS } from '../srs'
 
-import { ArenaFactory } from '../common'
+import { ArenaFactory, ArenaUuid } from '../common'
 import { ArenaSurvey } from './survey'
 import { ArenaLabels, LanguageCode } from '../language'
 import { UUIDs } from '../utils'
 import { ArenaAuthGroup, createDefaultAuthGroups } from '../auth/authGroup'
 
 export type SurveyFactoryParams = {
-  ownerUuid: string
+  ownerUuid: ArenaUuid
   name: string
   label?: string
   languages?: LanguageCode[]

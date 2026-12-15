@@ -4,8 +4,9 @@ import { ExtraPropsDataGenerator } from '../extraProp'
 import { ArenaSurvey } from '../survey'
 import { getCategoryByUuid } from '../survey/surveys/surveysGetters'
 import { UUIDs } from '../utils'
+import { ArenaUuid } from '../common'
 
-const generateItem = (params: { survey: ArenaSurvey; categoryUuid: string }): ArenaCategoryItem | null => {
+const generateItem = (params: { survey: ArenaSurvey; categoryUuid: ArenaUuid }): ArenaCategoryItem | null => {
   const { survey, categoryUuid } = params
   const category = categoryUuid ? getCategoryByUuid({ survey, categoryUuid }) : null
   if (!category) return null

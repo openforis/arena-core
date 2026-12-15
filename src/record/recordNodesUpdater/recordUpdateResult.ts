@@ -3,35 +3,36 @@ import { ArenaValidation } from '../../validation'
 import { ArenaRecord } from '../record'
 import { addNode, addNodes } from '../_records/recordUpdater'
 import { ArenaRecordUpdateOptions } from '../records'
+import { ArenaUuid } from '../../common'
 
 export class RecordUpdateResult {
   record: ArenaRecord
   nodes: ArenaRecordNodesMap
   nodesDeleted: ArenaRecordNodesMap
-  clearedDefUuids: Set<string>
+  clearedDefUuids: Set<ArenaUuid>
   /**
    * Uuids of the nodes (ancestor entities) updated only in their date modified (because a descendant has been modified):
    * to be persisted, but not to be validated again.
    */
-  dateModifiedOnlyNodeUuids: Set<string>
+  dateModifiedOnlyNodeUuids: Set<ArenaUuid>
   validation?: ArenaValidation
 
   constructor(params: {
     record: ArenaRecord
     nodes?: ArenaRecordNodesMap
     nodesDeleted?: ArenaRecordNodesMap
-    clearedDefUuids?: Set<string>
+    clearedDefUuids?: Set<ArenaUuid>
     validation?: ArenaValidation
   }) {
     this.record = params.record
     this.nodes = params.nodes ?? {}
     this.nodesDeleted = params.nodesDeleted ?? {}
-    this.clearedDefUuids = params.clearedDefUuids ?? new Set<string>()
-    this.dateModifiedOnlyNodeUuids = new Set<string>()
+    this.clearedDefUuids = params.clearedDefUuids ?? new Set<ArenaUuid>()
+    this.dateModifiedOnlyNodeUuids = new Set<ArenaUuid>()
     this.validation = params.validation
   }
 
-  getNodeByUuid(uuid: string) {
+  getNodeByUuid(uuid: ArenaUuid) {
     return this.nodes[uuid]
   }
 
@@ -45,7 +46,7 @@ export class RecordUpdateResult {
     this.record = addNodes(nodes, options)(this.record)
   }
 
-  addClearedDefUuid(nodeDefUuid: string) {
+  addClearedDefUuid(nodeDefUuid: ArenaUuid) {
     this.clearedDefUuids.add(nodeDefUuid)
   }
 

@@ -1,4 +1,4 @@
-import { ArenaFactory } from '../common'
+import { ArenaFactory, ArenaUuid } from '../common'
 import { AuthGroupName, ArenaUser, Users } from '../auth'
 import { ArenaRecord, RECORD_STEP_DEFAULT } from './record'
 import { UUIDs } from '../utils'
@@ -8,7 +8,7 @@ export type RecordFactoryParams = {
   cycle?: string
   dateCreated?: string
   preview?: boolean
-  surveyUuid: string
+  surveyUuid: ArenaUuid
   step?: string
   user: ArenaUser
   appInfo?: ArenaAppInfo

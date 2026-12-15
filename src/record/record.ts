@@ -1,32 +1,33 @@
 import { ArenaAppInfo } from '../app'
 import { ArenaRecordNodesMap } from '../node'
 import { ArenaValidation } from '../validation'
+import { ArenaUuid } from '../common'
 
 export const RECORD_STEP_DEFAULT = '1'
 
 export const steps = ['entry', 'cleansing', 'analysis']
 
 interface NodeUuidsPresence {
-  [key: string]: boolean
+  [nodeUuid: ArenaUuid]: boolean
 }
 
 export interface RecordNodesIndex {
   /**
    * uuid of root entity
    */
-  nodeRootUuid?: string
+  nodeRootUuid?: ArenaUuid
   /**
    * node uuids by parent entity uuid and child def uuid
    */
-  nodesByParentAndChildDef?: { [key: string]: { [key: string]: NodeUuidsPresence } }
+  nodesByParentAndChildDef?: { [parentUuid: ArenaUuid]: { [childDefUuid: ArenaUuid]: NodeUuidsPresence } }
   /**
    * node uuids by node def uuid
    */
-  nodesByDef?: { [key: string]: NodeUuidsPresence }
+  nodesByDef?: { [nodeDefUuid: ArenaUuid]: NodeUuidsPresence }
   /**
    * Code attribute uuids by ancenstor code attribute uuid
    */
-  nodeCodeDependents?: { [key: string]: NodeUuidsPresence }
+  nodeCodeDependents?: { [ancestorCodeUuid: ArenaUuid]: NodeUuidsPresence }
 }
 
 export interface RecordInfo {
@@ -43,12 +44,12 @@ export interface ArenaRecord {
   ownerEmail?: string
   ownerName: string
   ownerRole?: string
-  ownerUuid: string
+  ownerUuid: ArenaUuid
   preview?: boolean
   step: string // in steps
   surveyId?: number
-  surveyUuid?: string
-  uuid: string
+  surveyUuid?: ArenaUuid
+  uuid: ArenaUuid
   validation?: ArenaValidation
 
   _nodesIndex?: RecordNodesIndex

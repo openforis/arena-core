@@ -5,6 +5,7 @@ import { RecordExpressionEvaluator } from '../recordExpressionEvaluator'
 import { getDependentNodePointersByType, getNodeCurrent, isAppInfoMissing } from './recordNodesDependentsUpdaterCommons'
 import { RecordNodeDependentsUpdateParams } from './recordNodeDependentsUpdateParams'
 import { RecordUpdateResult } from './recordUpdateResult'
+import { ArenaUuid } from '../../common'
 
 const expressionEvaluator = new RecordExpressionEvaluator()
 
@@ -12,10 +13,10 @@ type UpdateSelfAndDependentsBooleanParams = {
   params: RecordNodeDependentsUpdateParams
   dependencyType: SurveyDependencyType
   getExpressions: (nodePointer: ArenaRecordNodePointer) => ArenaNodeDefExpression[]
-  getValuePrev: (nodeCtx: ArenaRecordNode, nodeDefUuid: string) => boolean
+  getValuePrev: (nodeCtx: ArenaRecordNode, nodeDefUuid: ArenaUuid) => boolean
   assocValue: (
     nodeCtx: ArenaRecordNode,
-    nodeDefUuid: string,
+    nodeDefUuid: ArenaUuid,
     value: boolean,
     options: ArenaRecordNodeUpdateOptions
   ) => ArenaRecordNode
@@ -35,7 +36,7 @@ export const calculateBooleanValueNext = async ({
   nodePointer: ArenaRecordNodePointer
   nodeCtx: ArenaRecordNode
   getExpressions: (nodePointer: ArenaRecordNodePointer) => ArenaNodeDefExpression[]
-  getValuePrev: (nodeCtx: ArenaRecordNode, nodeDefUuid: string) => boolean
+  getValuePrev: (nodeCtx: ArenaRecordNode, nodeDefUuid: ArenaUuid) => boolean
 }): Promise<boolean | undefined> => {
   const { nodeDef: nodeDefNodePointer } = nodePointer
   const { uuid: nodeDefUuid } = nodeDefNodePointer

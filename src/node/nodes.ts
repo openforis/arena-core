@@ -1,4 +1,4 @@
-import { ArenaDictionary } from '../common'
+import { ArenaDictionary, ArenaUuid } from '../common'
 import { ArenaNodeDef, NodeDefCountType, NodeDefs } from '../nodeDef'
 import { Dates, Objects } from '../utils'
 import { ArenaMutationOptions } from '../utils/mutationOptions'
@@ -22,22 +22,22 @@ const isRoot = (node: ArenaRecordNode): boolean => !node.parentUuid
 
 const areEqual = (nodeA: ArenaRecordNode, nodeB: ArenaRecordNode): boolean => nodeA.uuid === nodeB.uuid
 
-const isChildApplicable = (node: ArenaRecordNode, nodeDefUuid: string): boolean => {
+const isChildApplicable = (node: ArenaRecordNode, nodeDefUuid: ArenaUuid): boolean => {
   // if child applicability is not defined for a node definition, consider it applicable
   return node.meta?.childApplicability?.[nodeDefUuid] !== false
 }
 
-const isChildEditable = (node: ArenaRecordNode, nodeDefUuid: string): boolean => {
+const isChildEditable = (node: ArenaRecordNode, nodeDefUuid: ArenaUuid): boolean => {
   // if child editability is not defined for a node definition, consider it editable
   return node.meta?.cEdit?.[nodeDefUuid] !== false
 }
 
-const isChildVisible = (node: ArenaRecordNode, nodeDefUuid: string): boolean => {
+const isChildVisible = (node: ArenaRecordNode, nodeDefUuid: ArenaUuid): boolean => {
   // if child visibility is not defined for a node definition, consider it visible
   return node.meta?.cVis?.[nodeDefUuid] !== false
 }
 
-const isChildRequired = (node: ArenaRecordNode, nodeDefUuid: string): boolean => {
+const isChildRequired = (node: ArenaRecordNode, nodeDefUuid: ArenaUuid): boolean => {
   // if child "required if" condition is not defined or not met for a node definition, consider it not required
   return node.meta?.cReq?.[nodeDefUuid] === true
 }
@@ -85,7 +85,7 @@ const hasUserInputValue = (node: ArenaRecordNode): boolean =>
 
 const assocChildApplicability = (
   node: ArenaRecordNode,
-  nodeDefUuid: string,
+  nodeDefUuid: ArenaUuid,
   applicable: boolean,
   options?: Omit<ArenaRecordNodeUpdateOptions, 'sideEffect'>
 ): ArenaRecordNode => {
@@ -103,7 +103,7 @@ const assocChildApplicability = (
   }
 }
 
-const dissocChildApplicability = (node: ArenaRecordNode, nodeDefUuid: string) => {
+const dissocChildApplicability = (node: ArenaRecordNode, nodeDefUuid: ArenaUuid) => {
   const childApplicability = { ...node.meta?.childApplicability }
   delete childApplicability[nodeDefUuid]
   return {
@@ -124,7 +124,7 @@ const updateMetaDictionary = ({
   dateModified,
 }: {
   node: ArenaRecordNode
-  nodeDefUuid: string
+  nodeDefUuid: ArenaUuid
   propName: MetaBooleanDictionaryProp
   propValue: boolean
   defaultValue?: boolean
@@ -151,7 +151,7 @@ const updateMetaDictionary = ({
 
 function assocChildEditable(
   node: ArenaRecordNode,
-  nodeDefUuid: string,
+  nodeDefUuid: ArenaUuid,
   editable: boolean,
   options?: ArenaRecordNodeUpdateOptions
 ): ArenaRecordNode {
@@ -161,7 +161,7 @@ function assocChildEditable(
 
 const assocChildRequired = (
   node: ArenaRecordNode,
-  nodeDefUuid: string,
+  nodeDefUuid: ArenaUuid,
   required: boolean,
   options?: ArenaRecordNodeUpdateOptions
 ): ArenaRecordNode => {
@@ -179,7 +179,7 @@ const assocChildRequired = (
 
 function assocChildVisible(
   node: ArenaRecordNode,
-  nodeDefUuid: string,
+  nodeDefUuid: ArenaUuid,
   visible: boolean,
   options?: ArenaRecordNodeUpdateOptions
 ): ArenaRecordNode {
@@ -189,7 +189,7 @@ function assocChildVisible(
 
 const assocChildrenCount = (params: {
   node: ArenaRecordNode
-  nodeDefUuid: string
+  nodeDefUuid: ArenaUuid
   count: number
   countType: NodeDefCountType
   dateModified?: string
@@ -219,14 +219,14 @@ const assocChildrenCount = (params: {
 
 const assocChildrenMaxCount = (params: {
   node: ArenaRecordNode
-  nodeDefUuid: string
+  nodeDefUuid: ArenaUuid
   count: number
   dateModified?: string
 }): ArenaRecordNode => assocChildrenCount({ ...params, countType: NodeDefCountType.max })
 
 const assocChildrenMinCount = (params: {
   node: ArenaRecordNode
-  nodeDefUuid: string
+  nodeDefUuid: ArenaUuid
   count: number
   dateModified?: string
 }): ArenaRecordNode => assocChildrenCount({ ...params, countType: NodeDefCountType.min })

@@ -25,6 +25,7 @@ import { RecordValidations } from '../recordValidations'
 import { AttributeKeyValidator, createEntityKeysCache, EntityKeysCache } from './attributeKeyValidator'
 import { AttributeTypeValidator } from './attributeTypeValidator'
 import { AttributeUniqueValidator } from './attributeUniqueValidator'
+import { ArenaUuid } from '../../common'
 
 const expressionEvaluator = new RecordExpressionEvaluator()
 
@@ -43,7 +44,7 @@ export interface ArenaSortedAttributesValidatorParams extends ArenaRecordValidat
   nodesArray: ArenaRecordNode[]
 }
 
-type SiblingKeyNodeItem = { entityUuid: string; keyNode: ArenaRecordNode; hasErrors: boolean }
+type SiblingKeyNodeItem = { entityUuid: ArenaUuid; keyNode: ArenaRecordNode; hasErrors: boolean }
 
 type SiblingKeyNodesGroup = {
   items: SiblingKeyNodeItem[]
@@ -51,7 +52,7 @@ type SiblingKeyNodesGroup = {
   itemsToCompare?: SiblingKeyNodeItem[]
   // entity of the first key attribute validated in this group: its key nodes with errors are not added
   // until a key attribute of another entity is validated
-  firstEntityUuid?: string
+  firstEntityUuid?: ArenaUuid
   allItemsWithErrorsAdded?: boolean
 }
 
@@ -62,7 +63,7 @@ type SiblingKeyNodesCache = Map<string, SiblingKeyNodesGroup>
 
 const _getSiblingNodeKeysGroup = (
   params: ArenaAttributeValidatorParams & { siblingKeyNodesCache: SiblingKeyNodesCache }
-): { entityUuid: string; group: SiblingKeyNodesGroup } | undefined => {
+): { entityUuid: ArenaUuid; group: SiblingKeyNodesGroup } | undefined => {
   const { survey, record, attribute, siblingKeyNodesCache } = params
 
   const attributeDef = Surveys.getNodeDefByUuid({ survey, uuid: attribute.nodeDefUuid })
@@ -211,7 +212,7 @@ const findSiblingKeyNodesToValidate = (
     nodeDef: ArenaAnyNodeDef
     nodeParent?: ArenaRecordNode
     siblingKeyNodesCache: SiblingKeyNodesCache
-    nodeUuidsToValidate: Set<string>
+    nodeUuidsToValidate: Set<ArenaUuid>
   }
 ): ArenaRecordNode[] => {
   const { survey, nodeDef, nodeParent: parentNode, attribute, nodeUuidsToValidate } = params
@@ -248,7 +249,7 @@ const findSiblingKeyNodesToValidate = (
 // key nodes with errors (in entities other than the attribute's one) are added only once per group
 const _findSiblingKeyNodesWithErrorsNotAdded = (params: {
   group: SiblingKeyNodesGroup
-  entityUuid: string
+  entityUuid: ArenaUuid
 }): ArenaRecordNode[] => {
   const { group, entityUuid } = params
   if (group.firstEntityUuid === undefined) {
@@ -293,7 +294,7 @@ const findSortedNodesToValidate = (params: ArenaSortedAttributesValidatorParams)
   const { survey, record, nodesArray } = params
 
   const result: ArenaRecordNode[] = []
-  const resultUuids = new Set<string>()
+  const resultUuids = new Set<ArenaUuid>()
   const addToResult = (nodes: ArenaRecordNode[]) => {
     for (const node of nodes) {
       if (!resultUuids.has(node.uuid)) {

@@ -8,6 +8,7 @@ import { ArenaTaxonomy } from '../../taxonomy'
 import { Arrays, Objects } from '../../utils'
 import { ArenaSurvey } from '../survey'
 import type { ArenaSurveyOrSummary } from '../surveySummary'
+import { ArenaUuid } from '../../common'
 
 export const getName = (survey: ArenaSurveyOrSummary): string => survey.props.name
 
@@ -42,7 +43,10 @@ export const getCategoryByName = (params: { survey: ArenaSurvey; categoryName: s
     : undefined
 }
 
-export const getCategoryByUuid = (params: { survey: ArenaSurvey; categoryUuid: string }): ArenaCategory | undefined => {
+export const getCategoryByUuid = (params: {
+  survey: ArenaSurvey
+  categoryUuid: ArenaUuid
+}): ArenaCategory | undefined => {
   const { survey, categoryUuid } = params
   return survey.categories?.[categoryUuid]
 }
@@ -54,7 +58,10 @@ export const getTaxonomyByName = (params: { survey: ArenaSurvey; taxonomyName: s
     : undefined
 }
 
-export const getTaxonomyByUuid = (params: { survey: ArenaSurvey; taxonomyUuid: string }): ArenaTaxonomy | undefined => {
+export const getTaxonomyByUuid = (params: {
+  survey: ArenaSurvey
+  taxonomyUuid: ArenaUuid
+}): ArenaTaxonomy | undefined => {
   const { survey, taxonomyUuid } = params
   return survey.taxonomies?.[taxonomyUuid]
 }

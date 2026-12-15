@@ -1,4 +1,4 @@
-import { ArenaDictionary, ArenaFactory } from '../common'
+import { ArenaDictionary, ArenaFactory, ArenaUuid } from '../common'
 import { UUIDs } from '../utils'
 import { ArenaCategory, ArenaCategoryProps } from './category'
 import { ArenaCategoryItem, ArenaCategoryItemProps } from './item'
@@ -39,7 +39,7 @@ export const CategoryFactory: ArenaFactory<ArenaCategory, CategoryFactoryParams>
 export type CategoryLevelFactoryParams = {
   index?: number
   props?: ArenaCategoryLevelProps
-  categoryUuid: string
+  categoryUuid: ArenaUuid
 }
 
 export const CategoryLevelFactory: ArenaFactory<ArenaCategoryLevel, CategoryLevelFactoryParams> = {
@@ -64,8 +64,8 @@ export const CategoryLevelFactory: ArenaFactory<ArenaCategoryLevel, CategoryLeve
 }
 
 export type CategoryItemFactoryParams = {
-  levelUuid: string
-  parentUuid?: string
+  levelUuid: ArenaUuid
+  parentUuid?: ArenaUuid
   props?: ArenaCategoryItemProps
 }
 

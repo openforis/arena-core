@@ -1,7 +1,8 @@
 import { ArenaAppInfo } from '../app'
+import { ArenaUuid } from '../common'
 
 export type SurveyExportInfo = {
-  uuid: string
+  uuid: ArenaUuid
   name: string
 }
 
@@ -24,7 +25,7 @@ export enum ArenaExportType {
 export type ArenaExportInfo = {
   appInfo: ArenaAppInfo
   dateExported: string // ISO string
-  exportedByUserUuid: string
+  exportedByUserUuid: ArenaUuid
   exportType?: ArenaExportType
   survey: SurveyExportInfo
   options?: ArenaDataExportOptions

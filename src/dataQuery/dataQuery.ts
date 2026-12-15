@@ -1,4 +1,5 @@
 import { ArenaLabels } from '../language'
+import { ArenaUuid } from '../common'
 
 export enum DataQueryMode {
   raw = 'raw',
@@ -9,11 +10,11 @@ export interface ArenaDataQuery {
   mode: DataQueryMode
   filter?: string
   sort?: string
-  entityDefUuid?: string
-  attributeDefUuids?: string[]
+  entityDefUuid?: ArenaUuid
+  attributeDefUuids?: ArenaUuid[]
   dimensions?: string[]
   measures?: string[]
-  filterRecordUuids?: string[]
+  filterRecordUuids?: ArenaUuid[]
 }
 
 export interface ArenaDataQuerySummaryProps {
@@ -28,5 +29,5 @@ export interface ArenaDataQuerySummary {
   dateModified?: string
   id?: number
   props?: ArenaDataQuerySummaryProps
-  uuid?: string
+  uuid?: ArenaUuid
 }

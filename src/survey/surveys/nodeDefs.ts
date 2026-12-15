@@ -14,17 +14,17 @@ import { Arrays, Objects, Queue } from '../../utils'
 import { SystemError, SystemErrorKeys } from '../../error'
 import * as NodeDefsReader from './_nodeDefs/nodeDefsReader'
 import * as NodeDefsIndex from './_nodeDefs/nodeDefsIndex'
-import { TraverseMethod } from '../../common'
+import { TraverseMethod, ArenaUuid } from '../../common'
 import { getCategoryByUuid } from './surveysGetters'
 
 export const getNodeDefsArray = NodeDefsReader.getNodeDefsArray
 
-export const findNodeDefByUuid = (params: { survey: ArenaSurvey; uuid: string }): ArenaAnyNodeDef | undefined => {
+export const findNodeDefByUuid = (params: { survey: ArenaSurvey; uuid: ArenaUuid }): ArenaAnyNodeDef | undefined => {
   const { survey, uuid } = params
   return survey.nodeDefs?.[uuid]
 }
 
-export const getNodeDefByUuid = (params: { survey: ArenaSurvey; uuid: string }): ArenaAnyNodeDef => {
+export const getNodeDefByUuid = (params: { survey: ArenaSurvey; uuid: ArenaUuid }): ArenaAnyNodeDef => {
   const { survey, uuid } = params
   const nodeDef = findNodeDefByUuid({ survey, uuid })
   if (!nodeDef) throw new SystemError(SystemErrorKeys.survey.nodeDefUuidNotFound, { uuid })
@@ -50,12 +50,12 @@ export const getNodeDefByName = (params: { survey: ArenaSurvey; name: string }):
   return nodeDef
 }
 
-export const getNodeDefsByUuids = (params: { survey: ArenaSurvey; uuids: string[] }) => {
+export const getNodeDefsByUuids = (params: { survey: ArenaSurvey; uuids: ArenaUuid[] }) => {
   const { survey, uuids } = params
   return uuids.map((uuid) => getNodeDefByUuid({ survey, uuid }))
 }
 
-export const findNodeDefsByUuids = (params: { survey: ArenaSurvey; uuids: string[] }): ArenaAnyNodeDef[] => {
+export const findNodeDefsByUuids = (params: { survey: ArenaSurvey; uuids: ArenaUuid[] }): ArenaAnyNodeDef[] => {
   const { survey, uuids } = params
   return uuids.reduce((acc: ArenaAnyNodeDef[], uuid) => {
     const nodeDef = findNodeDefByUuid({ survey, uuid })

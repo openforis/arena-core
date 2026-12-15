@@ -1,3 +1,4 @@
+import { ArenaUuid } from '../../common'
 import { ArenaRecordNode, RecordNodes, RecordNodeValues } from '../../node'
 import { ArenaNodeDefCode, ArenaNodeDefEntity, NodeDefType } from '../../nodeDef'
 import { ArenaCategoryItemProvider } from '../../nodeDefExpressionEvaluator/categoryItemProvider'
@@ -12,7 +13,7 @@ import { createEnumeratedEntityNodes } from './recordNodesCreator'
 import { removeNodes } from './recordNodesDeleter'
 import { RecordUpdateResult } from './recordUpdateResult'
 
-const uuidsCompare = (uuidA: string, uuidB: string): number => uuidA.localeCompare(uuidB)
+const uuidsCompare = (uuidA: ArenaUuid, uuidB: ArenaUuid): number => uuidA.localeCompare(uuidB)
 
 const shouldExistingEntitiesBeDeleted = async (params: {
   survey: ArenaSurvey

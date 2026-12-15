@@ -1,5 +1,5 @@
 import { ArenaUser } from '../auth'
-import { ArenaService } from '../common'
+import { ArenaService, ArenaUuid } from '../common'
 
 export interface ArenaUserService extends ArenaService {
   // ==== CREATE
@@ -15,14 +15,14 @@ export interface ArenaUserService extends ArenaService {
   // ==== READ
   count(options: { user: ArenaUser; surveyId: number }): Promise<number>
 
-  get(options: { userUuid: string } | { email: string; password?: string }): Promise<ArenaUser | null>
+  get(options: { userUuid: ArenaUuid } | { email: string; password?: string }): Promise<ArenaUser | null>
   getMany(options: { surveyId: number; limit?: number; offset?: number; user: ArenaUser }): Promise<Array<ArenaUser>>
-  getProfilePicture(options: { userUuid: string }): Promise<string>
+  getProfilePicture(options: { userUuid: ArenaUuid }): Promise<string>
 
   // ==== UPDATE
   update(options: { user: ArenaUser; surveyId: number; userToUpdate: ArenaUser; filePath?: string }): Promise<ArenaUser>
   updateUserPrefs(options: { userToUpdate: ArenaUser }): Promise<ArenaUser>
 
   // ==== DELETE
-  delete(options: { surveyId: number; user: ArenaUser; userUuid: string }): Promise<void>
+  delete(options: { surveyId: number; user: ArenaUser; userUuid: ArenaUuid }): Promise<void>
 }

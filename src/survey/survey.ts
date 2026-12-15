@@ -1,4 +1,4 @@
-import { ArenaObject, ArenaDictionary } from '../common'
+import { ArenaObject, ArenaDictionary, ArenaUuid } from '../common'
 import { ArenaAuthGroup } from '../auth'
 import { ArenaLabels, LanguageCode } from '../language'
 import type { ArenaAreaOfInterestDescriptor } from '../geo'
@@ -12,7 +12,7 @@ import { ArenaSurveyRefData } from './refData/refData'
 export const defaultCycle = '0'
 
 export interface ArenaSurveyDependency {
-  [nodeDefUuid: string]: string[] | boolean
+  [nodeDefUuid: ArenaUuid]: ArenaUuid[] | boolean
 }
 
 export enum SurveyDependencyType {
@@ -85,15 +85,15 @@ export type ArenaSurveyFileProps = {
   deleted?: boolean
   labels?: ArenaLabels
   name?: string
-  nodeUuid?: string
-  recordUuid?: string
+  nodeUuid?: ArenaUuid
+  recordUuid?: ArenaUuid
   size?: number | null
   temporary?: boolean
   type?: string
 }
 
 export type ArenaSurveyFile = {
-  uuid: string
+  uuid: ArenaUuid
   props: ArenaSurveyFileProps
   content?: Buffer | null
   dateCreated: string
@@ -130,10 +130,10 @@ export interface ArenaSurveyProps {
 }
 
 export interface ArenaSurveyNodeDefsIndex {
-  rootDefUuid?: string
-  childDefUuidPresenceByParentUuid?: { [parentUuid: string]: { [nodeDefUuid: string]: boolean } }
-  nodeDefUuidByName?: ArenaDictionary<string>
-  qualifierPresenceByUuid?: { [nodeDefUuid: string]: boolean }
+  rootDefUuid?: ArenaUuid
+  childDefUuidPresenceByParentUuid?: { [parentUuid: ArenaUuid]: { [nodeDefUuid: ArenaUuid]: boolean } }
+  nodeDefUuidByName?: ArenaDictionary<ArenaUuid>
+  qualifierPresenceByUuid?: { [nodeDefUuid: ArenaUuid]: boolean }
 }
 
 export interface ArenaSurvey extends ArenaObject<ArenaSurveyProps> {
@@ -144,19 +144,19 @@ export interface ArenaSurvey extends ArenaObject<ArenaSurveyProps> {
   dependencyGraph?: ArenaSurveyDependencyGraph
   draft: boolean
   nodeDefs?: ArenaNodeDefMap
-  ownerUuid: string
+  ownerUuid: ArenaUuid
   published: boolean
   readonly id?: number
   template: boolean
-  uuid: string
+  uuid: ArenaUuid
   /**
    * Categories indexed by uuid.
    */
-  categories?: { [categoryUuid: string]: ArenaCategory }
+  categories?: { [categoryUuid: ArenaUuid]: ArenaCategory }
   /**
    * Taxonomies indexed by uuid.
    */
-  taxonomies?: { [taxonomyUuid: string]: ArenaTaxonomy }
+  taxonomies?: { [taxonomyUuid: ArenaUuid]: ArenaTaxonomy }
   /**
    * Reference data cache (category items and taxa).
    */

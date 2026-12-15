@@ -1,12 +1,13 @@
 import { JobStatus } from './status'
+import { ArenaUuid } from '../common'
 
 /**
  * Plain JSON-serializable representation of a job, produced by JobBase#toJSON.
  */
 export interface ArenaJobSerialized<R = undefined> {
-  uuid: string
+  uuid: ArenaUuid
   type: string
-  userUuid: string | undefined
+  userUuid: ArenaUuid | undefined
   surveyId: number | null
   innerJobs: ArenaJobSerialized<any>[]
   currentInnerJobIndex: number
