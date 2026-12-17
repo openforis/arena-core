@@ -1,4 +1,5 @@
 import { ArenaNodeDef, ArenaNodeDefLayout, ArenaNodeDefPropsWithLayout, NodeDefType } from '../nodeDef'
+import { ArenaUuid } from '../../common'
 
 export interface ArenaNodeDefEntityChildPosition {
   h?: number
@@ -32,9 +33,9 @@ export enum NodeDefEntityRenderType {
 
 export interface ArenaNodeDefEntityLayout extends ArenaNodeDefLayout {
   columnsNo?: number
-  indexChildren?: string[] // sorted children pages uuids
+  indexChildren?: ArenaUuid[] // sorted children pages uuids
   layoutChildren?: ArenaNodeDefEntityLayoutChildItem[]
-  pageUuid?: string
+  pageUuid?: ArenaUuid
   renderType?: NodeDefEntityRenderType
 }
 

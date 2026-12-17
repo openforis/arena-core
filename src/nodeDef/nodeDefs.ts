@@ -33,6 +33,7 @@ import { ArenaNodeDefInteger } from './types/integer'
 import { ArenaNodeDefTaxon } from './types/taxon'
 import { ArenaNodeDefText, NodeDefTextRenderType, NodeDefTextInputType } from './types/text'
 import { ArenaNodeDefTime } from './types/time'
+import { ArenaUuid } from '../common'
 
 const isRoot = (nodeDef: ArenaAnyNodeDef): boolean => !nodeDef.parentUuid
 
@@ -146,8 +147,8 @@ const getVisibleIf = (nodeDef: ArenaAnyNodeDef): ArenaNodeDefExpression[] => nod
 const isAlwaysVisible = (nodeDef: ArenaAnyNodeDef): boolean => getVisibleIf(nodeDef).length === 0
 
 // code
-const getCategoryUuid = (nodeDef: ArenaNodeDefCode): string | undefined => nodeDef.props.categoryUuid
-const getParentCodeDefUuid = (nodeDef: ArenaNodeDefCode): string | undefined => nodeDef.props.parentCodeDefUuid
+const getCategoryUuid = (nodeDef: ArenaNodeDefCode): ArenaUuid | undefined => nodeDef.props.categoryUuid
+const getParentCodeDefUuid = (nodeDef: ArenaNodeDefCode): ArenaUuid | undefined => nodeDef.props.parentCodeDefUuid
 
 // coordinate
 const isAllowOnlyDeviceCoordinate = (nodeDef: ArenaNodeDefCoordinate): boolean =>
@@ -182,7 +183,7 @@ const isPositionTracking = (nodeDef: ArenaNodeDefGeo): boolean => !!nodeDef.prop
 const isSecondsIncluded = (nodeDef: ArenaNodeDefTime): boolean => !!nodeDef.props.includeSeconds
 
 // taxon
-const getTaxonomyUuid = (nodeDef: ArenaNodeDefTaxon): string | undefined => nodeDef.props.taxonomyUuid
+const getTaxonomyUuid = (nodeDef: ArenaNodeDefTaxon): ArenaUuid | undefined => nodeDef.props.taxonomyUuid
 
 const isVernacularNameSelectionKept = (nodeDef: ArenaNodeDefTaxon): boolean =>
   !!nodeDef.props.vernacularNameSelectionKept

@@ -1,4 +1,4 @@
-import { ArenaObject } from '../common'
+import { ArenaObject, ArenaUuid } from '../common'
 import { ArenaLabels } from '../language'
 
 export interface ArenaChainNodeDefAggregateProps {
@@ -6,7 +6,7 @@ export interface ArenaChainNodeDefAggregateProps {
 }
 
 export interface ArenaChainNodeDefAggregate extends ArenaObject<ArenaChainNodeDefAggregateProps> {
-  chainUuid: string
-  nodeDefUuid: string
+  chainUuid: ArenaUuid
+  nodeDefUuid: ArenaUuid
   formula: string
 }

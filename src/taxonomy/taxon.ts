@@ -1,4 +1,4 @@
-import { ArenaObject, ArenaDictionary } from '../common'
+import { ArenaObject, ArenaDictionary, ArenaUuid } from '../common'
 import { ArenaVernacularName } from './taxonVernacularName'
 
 export interface ArenaTaxonProps {
@@ -11,7 +11,7 @@ export interface ArenaTaxonProps {
 
 export interface ArenaTaxon extends ArenaObject<ArenaTaxonProps> {
   id?: number
-  taxonomyUuid?: string
+  taxonomyUuid?: ArenaUuid
   vernacularNames?: {
     [key: string]: Array<ArenaVernacularName>
   }

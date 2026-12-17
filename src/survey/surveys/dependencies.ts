@@ -14,6 +14,7 @@ import { findFunctionCallNames } from '../../expression/javascript/parser/expres
 import { ArenaSurvey, ArenaSurveyDependencyGraph, SurveyDependencyType } from '../survey'
 import { Arrays, Objects } from '../../utils'
 import { NodeDefExpressionFactory } from '../../nodeDef/nodeDef'
+import { ArenaUuid } from '../../common'
 
 // dependency types stored as dictionary of booleans (node def uuid => true), not as dependents of a node def
 const booleanDependencyTypes = new Set<SurveyDependencyType>([
@@ -86,21 +87,21 @@ const getDependencyGraph = (survey: ArenaSurvey): ArenaSurveyDependencyGraph =>
 const getDependencies = (params: {
   graphs: ArenaSurveyDependencyGraph
   type: SurveyDependencyType
-  nodeDefUuid: string
+  nodeDefUuid: ArenaUuid
 }): Array<string> => {
   const { graphs, type, nodeDefUuid } = params
-  return booleanDependencyTypes.has(type) ? [] : ((graphs?.[type]?.[nodeDefUuid] ?? []) as string[])
+  return booleanDependencyTypes.has(type) ? [] : ((graphs?.[type]?.[nodeDefUuid] ?? []) as ArenaUuid[])
 }
 
 export const getNodeDefDependents = (params: {
   survey: ArenaSurvey
-  nodeDefUuid: string
+  nodeDefUuid: ArenaUuid
   dependencyType?: SurveyDependencyType
 }): ArenaAnyNodeDef[] => {
   const { survey, nodeDefUuid, dependencyType } = params
   const dependencyGraph = getDependencyGraph(survey)
 
-  const dependentUuids = new Set<string>()
+  const dependentUuids = new Set<ArenaUuid>()
 
   const dependencyTypes: SurveyDependencyType[] = dependencyType
     ? [dependencyType]
@@ -143,8 +144,8 @@ export const getAppInfoDependents = (params: { survey: ArenaSurvey }): ArenaAnyN
 const addDependency = (params: {
   graphs: ArenaSurveyDependencyGraph
   type: SurveyDependencyType
-  nodeDefUuid: string
-  nodeDefDepUuid: string
+  nodeDefUuid: ArenaUuid
+  nodeDefDepUuid: ArenaUuid
   sideEffect: boolean
 }): ArenaSurveyDependencyGraph => {
   const { graphs, type, nodeDefUuid, nodeDefDepUuid, sideEffect = false } = params
@@ -172,8 +173,8 @@ const addDependencies = async (params: {
   const isContextParent = isContextParentByDependencyType[type]
   const selfReferenceAllowed = selfReferenceAllowedByDependencyType[type]
 
-  const referencedNodeDefUuids = new Set<string>()
-  const nodeDateReferencedNodeDefUuids = new Set<string>()
+  const referencedNodeDefUuids = new Set<ArenaUuid>()
+  const nodeDateReferencedNodeDefUuids = new Set<ArenaUuid>()
 
   const findReferencedNodeDefs = async (expression: string | undefined): Promise<void> => {
     if (!expression) return
@@ -196,7 +197,7 @@ const addDependencies = async (params: {
     ])
   )
 
-  const addGraphDependencies = (dependencyType: SurveyDependencyType, sourceDefUuids: Set<string>): void => {
+  const addGraphDependencies = (dependencyType: SurveyDependencyType, sourceDefUuids: Set<ArenaUuid>): void => {
     for (const sourceDefUuid of sourceDefUuids) {
       // the referenced node def must exist
       const sourceDef = SurveyNodeDefs.getNodeDefByUuid({ survey, uuid: sourceDefUuid })
@@ -309,7 +310,7 @@ export const addNodeDefDependencies = async (params: {
 const _removeNodeDefDependenciesOfType = (params: {
   graphs: ArenaSurveyDependencyGraph
   dependencyType: SurveyDependencyType
-  nodeDefUuid: string
+  nodeDefUuid: ArenaUuid
 }): ArenaSurveyDependencyGraph => {
   const { graphs, nodeDefUuid, dependencyType } = params
 
@@ -321,7 +322,7 @@ const _removeNodeDefDependenciesOfType = (params: {
   if (!booleanDependencyTypes.has(dependencyType)) {
     // dissoc nodeDefUuid dependency from sources (if any)
     for (const [key, dependentUuids] of Object.entries(graphUpdated)) {
-      graphUpdated[key] = Arrays.removeItem(nodeDefUuid)(dependentUuids as string[])
+      graphUpdated[key] = Arrays.removeItem(nodeDefUuid)(dependentUuids as ArenaUuid[])
     }
   }
 
@@ -331,7 +332,7 @@ const _removeNodeDefDependenciesOfType = (params: {
 
 export const removeNodeDefDependencies = (params: {
   survey: ArenaSurvey
-  nodeDefUuid: string
+  nodeDefUuid: ArenaUuid
   dependencyType?: SurveyDependencyType
 }): ArenaSurvey => {
   const { survey, nodeDefUuid, dependencyType = null } = params

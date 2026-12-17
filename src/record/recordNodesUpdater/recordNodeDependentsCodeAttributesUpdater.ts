@@ -6,6 +6,7 @@ import { Records } from '../records'
 import type { ArenaRecord } from '../record'
 import { RecordNodeDependentsUpdateParams } from './recordNodeDependentsUpdateParams'
 import { RecordUpdateResult } from './recordUpdateResult'
+import { ArenaUuid } from '../../common'
 
 // A dependent code attribute's stored item is still valid as long as its category item's parent is the
 // (possibly unchanged) item currently selected on the parent code attribute node - so this single check
@@ -18,7 +19,7 @@ import { RecordUpdateResult } from './recordUpdateResult'
 // validation) before concluding the item doesn't exist.
 const isDependentCodeAttributeValueStillValid = async (
   params: Pick<RecordNodeDependentsUpdateParams, 'survey' | 'categoryItemProvider'> & {
-    parentItemUuid?: string
+    parentItemUuid?: ArenaUuid
     dependentCodeAttribute: ArenaRecordNode
     dependentCodeAttributeDef: ArenaNodeDefCode
     record: ArenaRecord

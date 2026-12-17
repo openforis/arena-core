@@ -7,6 +7,7 @@ import { RecordValidations } from '../recordValidations'
 import { getEntityCompletionStats } from './recordCompletion'
 import { getCycle, getNodeByUuid, getNodesByDefUuid, getParent, getRoot } from './recordGetters'
 import * as RecordNodesHierarchy from './recordNodesHierarchy'
+import { ArenaUuid } from '../../common'
 
 export type PageValidationStatus = {
   hasErrors: boolean
@@ -30,7 +31,7 @@ export type PagesValidationProgress = {
  */
 export const nodeBelongsToPage = (params: {
   node: ArenaRecordNode
-  pageNodeDefUuid: string
+  pageNodeDefUuid: ArenaUuid
   record: ArenaRecord
 }): boolean => {
   const { node, pageNodeDefUuid, record } = params
@@ -49,8 +50,8 @@ export const nodeBelongsToPage = (params: {
  */
 export const nodeBelongsToOwnPage = (params: {
   node: ArenaRecordNode
-  pageNodeDefUuid: string
-  descendantPageUuids: string[]
+  pageNodeDefUuid: ArenaUuid
+  descendantPageUuids: ArenaUuid[]
   record: ArenaRecord
 }): boolean => {
   const { node, pageNodeDefUuid, descendantPageUuids, record } = params
@@ -104,9 +105,9 @@ export const getDescendantPageNodeDefUuids = (params: {
   survey: ArenaSurvey
   cycle: string
   pageNodeDef: ArenaNodeDefEntity
-}): string[] => {
+}): ArenaUuid[] => {
   const { survey, cycle, pageNodeDef } = params
-  const uuids: string[] = []
+  const uuids: ArenaUuid[] = []
   const visit = (nodeDef: ArenaNodeDefEntity) => {
     const children = getNodeDefChildrenInOwnPage({ survey, nodeDef, cycle })
     for (const child of children) {
@@ -118,17 +119,17 @@ export const getDescendantPageNodeDefUuids = (params: {
   return uuids
 }
 
-const nodeIsUnderEntity = (params: { node: ArenaRecordNode; entityUuid: string; record: ArenaRecord }): boolean => {
+const nodeIsUnderEntity = (params: { node: ArenaRecordNode; entityUuid: ArenaUuid; record: ArenaRecord }): boolean => {
   const { node, entityUuid, record } = params
   if (node.uuid === entityUuid) return true
   return RecordNodesHierarchy.isDescendantOf(node, entityUuid, record.nodes ?? {})
 }
 
 const getOwnPageFieldValidationFlags = (params: {
-  nodeUuid: string
-  pageNodeDefUuid: string
-  descendantPageUuids: string[]
-  scopeEntityUuid?: string
+  nodeUuid: ArenaUuid
+  pageNodeDefUuid: ArenaUuid
+  descendantPageUuids: ArenaUuid[]
+  scopeEntityUuid?: ArenaUuid
   record: ArenaRecord
   recordValidation: ReturnType<typeof Validations.getValidation>
 }): PageValidationStatus | null => {
@@ -166,9 +167,9 @@ const getOwnPageFieldValidationFlags = (params: {
  */
 const getOwnPageChildrenCountValidationFlags = (params: {
   childrenCountKey: string
-  pageNodeDefUuid: string
-  descendantPageUuids: string[]
-  scopeEntityUuid?: string
+  pageNodeDefUuid: ArenaUuid
+  descendantPageUuids: ArenaUuid[]
+  scopeEntityUuid?: ArenaUuid
   record: ArenaRecord
   recordValidation: ReturnType<typeof Validations.getValidation>
 }): PageValidationStatus | null => {
@@ -201,10 +202,10 @@ const getOwnPageChildrenCountValidationFlags = (params: {
  * When scopeEntityUuid is set, only validations for nodes under that entity instance are included.
  */
 export const getPageValidationStatus = (params: {
-  pageNodeDefUuid: string
-  descendantPageUuids?: string[]
+  pageNodeDefUuid: ArenaUuid
+  descendantPageUuids?: ArenaUuid[]
   record: ArenaRecord
-  scopeEntityUuid?: string
+  scopeEntityUuid?: ArenaUuid
 }): PageValidationStatus => {
   const { pageNodeDefUuid, descendantPageUuids = [], record, scopeEntityUuid } = params
   const recordValidation = Validations.getValidation(record)
@@ -242,7 +243,7 @@ const aggregatePageValidationStatuses = (statuses: PageValidationStatus[]): Page
 export const getEntitySubtreeStatus = (params: {
   survey: ArenaSurvey
   record: ArenaRecord
-  entityUuid: string
+  entityUuid: ArenaUuid
   cycle?: string
 }): EntitySubtreeStatus | null => {
   const { survey, record, entityUuid } = params
@@ -284,10 +285,10 @@ export const getEntitySubtreeStatus = (params: {
 export const getMultiplePageEntitiesStatus = (params: {
   survey: ArenaSurvey
   record: ArenaRecord
-  pageNodeDefUuid: string
+  pageNodeDefUuid: ArenaUuid
   cycle?: string
   /** When set, only instances under this ancestor entity are aggregated. */
-  scopeEntityUuid?: string
+  scopeEntityUuid?: ArenaUuid
 }): EntitySubtreeStatus => {
   const { survey, record, pageNodeDefUuid, scopeEntityUuid } = params
   const instances = getNodesByDefUuid(pageNodeDefUuid)(record).filter((instance) =>
@@ -313,8 +314,8 @@ export const getMultiplePageEntitiesStatus = (params: {
  * Whether the page has validation errors on its own fields (excluding nested page entities).
  */
 export const pageHasOwnErrors = (params: {
-  pageNodeDefUuid: string
-  descendantPageUuids: string[]
+  pageNodeDefUuid: ArenaUuid
+  descendantPageUuids: ArenaUuid[]
   record: ArenaRecord
 }): boolean => getPageValidationStatus(params).hasErrors
 

@@ -1,10 +1,12 @@
 export type { ArenaDictionary } from './Dictionary'
 export type { ArenaI18n } from './i18n'
+export type { ArenaUuid } from './uuid'
 
 import { ArenaValidation } from '../validation'
+import { ArenaUuid } from './uuid'
 
 export interface ArenaObject<T> {
-  readonly uuid: string
+  readonly uuid: ArenaUuid
   props: T
   propsDraft?: T
   validation?: ArenaValidation

@@ -4,8 +4,9 @@ import { getTaxonomyByUuid } from '../survey/surveys/surveysGetters'
 import { UUIDs } from '../utils'
 import { ArenaTaxon } from './taxon'
 import { Taxonomies } from './taxonomies'
+import { ArenaUuid } from '../common'
 
-const generateTaxon = (params: { survey: ArenaSurvey; taxonomyUuid: string }): ArenaTaxon | null => {
+const generateTaxon = (params: { survey: ArenaSurvey; taxonomyUuid: ArenaUuid }): ArenaTaxon | null => {
   const { survey, taxonomyUuid } = params
   const taxonomy = taxonomyUuid ? getTaxonomyByUuid({ survey, taxonomyUuid }) : null
   if (!taxonomy) return null

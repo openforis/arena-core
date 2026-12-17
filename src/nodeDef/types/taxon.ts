@@ -1,7 +1,8 @@
 import { ArenaNodeDef, ArenaNodeDefProps, NodeDefType } from '../nodeDef'
+import { ArenaUuid } from '../../common'
 
 export interface ArenaNodeDefTaxonProps extends ArenaNodeDefProps {
-  taxonomyUuid: string
+  taxonomyUuid: ArenaUuid
   vernacularNameSelectionKept?: boolean
   vernacularNameAlwaysIncludedIfSingle?: boolean
 }

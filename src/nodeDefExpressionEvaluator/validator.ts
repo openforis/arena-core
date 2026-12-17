@@ -6,6 +6,7 @@ import { NodeDefs } from '../nodeDef/nodeDefs'
 import { NodeDefExpressionContext } from './context'
 import { NodeDefExpressionEvaluator } from './evaluator'
 import { SystemError } from '../error'
+import { ArenaUuid } from '../common'
 
 const determineNodeDefContext = (params: { survey: ArenaSurvey; nodeDefCurrent: ArenaNodeDef<any> }) => {
   const { survey, nodeDefCurrent } = params
@@ -25,12 +26,12 @@ export class NodeDefExpressionValidator extends NodeDefExpressionEvaluator {
     params: NodeDefExpressionContext & {
       expression: string
     }
-  ): Promise<{ validationResult: ArenaValidationResult; referencedNodeDefUuids: Set<string> }> {
+  ): Promise<{ validationResult: ArenaValidationResult; referencedNodeDefUuids: Set<ArenaUuid> }> {
     const { expression, survey, nodeDefCurrent, nodeDefContext: nodeDefContextParam } = params
     try {
       const nodeDefContext = nodeDefContextParam ?? determineNodeDefContext({ survey, nodeDefCurrent })
 
-      const referencedNodeDefUuids = new Set<string>()
+      const referencedNodeDefUuids = new Set<ArenaUuid>()
       const evaluationParams = { ...params, nodeDefContext, object: nodeDefCurrent, referencedNodeDefUuids }
 
       await this.evaluate(expression, evaluationParams)

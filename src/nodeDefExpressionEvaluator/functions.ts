@@ -21,6 +21,7 @@ import { ArenaTaxon } from '../taxonomy'
 import { Dates, Numbers, Objects } from '../utils'
 import { ValidatorErrorKeys } from '../validation/validatorErrorKeys'
 import { NodeDefExpressionContext } from './context'
+import { ArenaUuid } from '../common'
 
 const sampleGeoJsonPolygon = {
   type: 'Feature',
@@ -50,7 +51,7 @@ const isUsingDraftProps = (context: NodeDefExpressionContext) => {
 
 const getOrFetchCategoryItem = async (params: {
   context: NodeDefExpressionContext
-  categoryUuid: string
+  categoryUuid: ArenaUuid
   codePaths: string[]
 }): Promise<ArenaCategoryItem | undefined> => {
   const { context, categoryUuid, codePaths } = params
@@ -66,7 +67,7 @@ const getOrFetchCategoryItem = async (params: {
 
 const getOrFetchTaxon = async (params: {
   context: NodeDefExpressionContext
-  taxonomyUuid: string
+  taxonomyUuid: ArenaUuid
   taxonCode: string
 }): Promise<ArenaTaxon | undefined> => {
   const { context, taxonomyUuid, taxonCode } = params

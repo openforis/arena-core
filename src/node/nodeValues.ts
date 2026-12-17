@@ -14,6 +14,7 @@ import {
   ValuePropsTaxon,
   ValuePropsTime,
 } from './nodeValueProps'
+import { ArenaUuid } from '../common'
 
 /**
  * Props of node value indexed by node def type.
@@ -48,18 +49,18 @@ const getNodeValuePropRaw = (params: { node: ArenaRecordNode; prop: string; defa
 }
 
 // Code
-const newCodeValue = (params: { itemUuid: string }) => {
+const newCodeValue = (params: { itemUuid: ArenaUuid }) => {
   const { itemUuid } = params
   return { [ValuePropsCode[ValuePropsCode.itemUuid]]: itemUuid }
 }
 
-const getItemUuid = (node: ArenaRecordNode): string | undefined =>
+const getItemUuid = (node: ArenaRecordNode): ArenaUuid | undefined =>
   getNodeValuePropRaw({ node, prop: ValuePropsCode[ValuePropsCode.itemUuid] })
 
 const getValueCode = (value: any): string | undefined =>
   getValuePropRaw({ value, prop: ValuePropsCode[ValuePropsCode.code] })
 
-const getValueItemUuid = (value: any): string | undefined =>
+const getValueItemUuid = (value: any): ArenaUuid | undefined =>
   getValuePropRaw({ value, prop: ValuePropsCode[ValuePropsCode.itemUuid] })
 
 const getDateTimePart = (params: { node: ArenaRecordNode; index: number; separator: string }): number => {
@@ -89,13 +90,13 @@ const getFileNameCalculated = (node: ArenaRecordNode): string | undefined =>
   getNodeValuePropRaw({ node, prop: ValuePropsFile.fileNameCalculated })
 const getFileSize = (node: ArenaRecordNode): string | undefined =>
   getNodeValuePropRaw({ node, prop: ValuePropsFile.fileSize })
-const getFileUuid = (node: ArenaRecordNode): string | undefined =>
+const getFileUuid = (node: ArenaRecordNode): ArenaUuid | undefined =>
   getNodeValuePropRaw({ node, prop: ValuePropsFile.fileUuid })
 
 // Taxon
-const getTaxonUuid = (node: ArenaRecordNode): string | undefined =>
+const getTaxonUuid = (node: ArenaRecordNode): ArenaUuid | undefined =>
   getNodeValuePropRaw({ node, prop: ValuePropsTaxon[ValuePropsTaxon.taxonUuid] })
-const getValueTaxonUuid = (value: any): string | undefined =>
+const getValueTaxonUuid = (value: any): ArenaUuid | undefined =>
   getValuePropRaw({ value, prop: ValuePropsTaxon[ValuePropsTaxon.taxonUuid] })
 const getScientificName = (node: ArenaRecordNode): string | undefined =>
   getNodeValuePropRaw({ node, prop: ValuePropsTaxon[ValuePropsTaxon.scientificName] })
@@ -105,9 +106,9 @@ const getVernacularName = (node: ArenaRecordNode): string | undefined =>
   getNodeValuePropRaw({ node, prop: ValuePropsTaxon[ValuePropsTaxon.vernacularName] })
 const getValueVernacularName = (value: any): string | undefined =>
   getValuePropRaw({ value, prop: ValuePropsTaxon[ValuePropsTaxon.vernacularName] })
-const getVernacularNameUuid = (node: ArenaRecordNode): string | undefined =>
+const getVernacularNameUuid = (node: ArenaRecordNode): ArenaUuid | undefined =>
   getNodeValuePropRaw({ node, prop: ValuePropsTaxon[ValuePropsTaxon.vernacularNameUuid] })
-const getValueVernacularNameUuid = (value: any): string | undefined =>
+const getValueVernacularNameUuid = (value: any): ArenaUuid | undefined =>
   getValuePropRaw({ value, prop: ValuePropsTaxon[ValuePropsTaxon.vernacularNameUuid] })
 
 // Time
@@ -151,7 +152,7 @@ const singlePropValueEqualComparator = (params: NodeValuesCompareParams): boolea
   return value === valueSearch || String(value) === String(valueSearch)
 }
 
-const extractCategoryItemUuidFromValue = (params: NodeValuesCompareParams): string | undefined => {
+const extractCategoryItemUuidFromValue = (params: NodeValuesCompareParams): ArenaUuid | undefined => {
   const { survey, nodeDef, record, parentNode, value } = params
   const valueItemUuid = getValueItemUuid(value)
   if (valueItemUuid) {

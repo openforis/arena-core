@@ -1,5 +1,5 @@
 import { Objects, UUIDs } from '../utils'
-import { ArenaObject, ArenaFactory } from '../common'
+import { ArenaObject, ArenaFactory, ArenaUuid } from '../common'
 import { ArenaLabels } from '../language'
 import { ValidationSeverity } from '../validation'
 
@@ -66,7 +66,7 @@ export interface ArenaNodeDefExpression {
   expression?: string
   messages?: ArenaLabels
   severity?: ValidationSeverity
-  uuid: string
+  uuid: ArenaUuid
 }
 
 export interface ArenaNodeDefExpressionFactoryParams {
@@ -120,7 +120,7 @@ export interface ArenaNodeDefPropsAdvanced {
 
   // Analysis
   script?: string
-  chainUuid?: string
+  chainUuid?: ArenaUuid
   index?: number
   active?: boolean
   aggregateFunctions?: { [key: string]: object }
@@ -128,7 +128,7 @@ export interface ArenaNodeDefPropsAdvanced {
   isBaseUnit?: boolean
   isSampling?: boolean
   hasAreaBasedEstimated?: boolean
-  areaBasedEstimatedOf?: string // uuid of area based estimated node def
+  areaBasedEstimatedOf?: ArenaUuid // uuid of area based estimated node def
 }
 
 export interface ArenaNodeDef<
@@ -142,7 +142,7 @@ export interface ArenaNodeDef<
   draft?: boolean
   id?: number
   meta: ArenaNodeDefMeta
-  parentUuid?: string
+  parentUuid?: ArenaUuid
   propsAdvanced?: ArenaNodeDefPropsAdvanced
   propsAdvancedDraft?: ArenaNodeDefPropsAdvanced
   published?: boolean

@@ -1,10 +1,10 @@
 import { ArenaAppInfo } from '../app'
-import { ArenaFactory } from '../common'
+import { ArenaFactory, ArenaUuid } from '../common'
 import { ArenaExportInfo, ArenaDataExportOptions, ArenaExportType, SurveyExportInfo } from './ArenaExportInfo'
 
 export type ArenaExportInfoFactoryParams = {
   appInfo: ArenaAppInfo
-  exportedByUserUuid: string
+  exportedByUserUuid: ArenaUuid
   exportType?: ArenaExportType
   survey: SurveyExportInfo
   options?: ArenaDataExportOptions

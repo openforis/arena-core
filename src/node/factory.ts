@@ -1,12 +1,12 @@
-import { ArenaFactory } from '../common'
+import { ArenaFactory, ArenaUuid } from '../common'
 import { Dates, UUIDs } from '../utils'
 import { ArenaRecordNode } from './node'
 
 export type NodeFactoryParams = {
-  nodeDefUuid: string
-  recordUuid: string
+  nodeDefUuid: ArenaUuid
+  recordUuid: ArenaUuid
   parentNode?: ArenaRecordNode
-  surveyUuid?: string
+  surveyUuid?: ArenaUuid
   value?: any
 }
 

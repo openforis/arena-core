@@ -1,4 +1,4 @@
-import { TraverseMethod } from '../common'
+import { TraverseMethod, ArenaUuid } from '../common'
 import { ArenaRecordNode, ArenaRecordNodesMap, RecordNodeValueFormatter, RecordNodes } from '../node'
 import { NodeDefs } from '../nodeDef'
 import { ArenaSurvey, Surveys } from '../survey'
@@ -32,7 +32,7 @@ const print = (params: { survey: ArenaSurvey; record: ArenaRecord; options?: Pri
     return ''
   }
 
-  const getInfoParts = (params: { parentNode?: ArenaRecordNode | null; childDefUuid: string }): string[] => {
+  const getInfoParts = (params: { parentNode?: ArenaRecordNode | null; childDefUuid: ArenaUuid }): string[] => {
     const { parentNode, childDefUuid } = params
     if (!parentNode) {
       return []

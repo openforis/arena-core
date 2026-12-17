@@ -1,5 +1,6 @@
 import { ArenaCategoryItem } from '../category'
 import { ArenaTaxon } from '../taxonomy'
+import { ArenaUuid } from '../common'
 
 export enum RecordNodeKeys {
   meta = 'meta',
@@ -14,34 +15,34 @@ export interface ArenaRecordNodeMeta {
   /**
    * Applicability of the node children (by definition UUID). If not defined, the children are applicable by default.
    */
-  childApplicability?: { [uuid: string]: boolean }
+  childApplicability?: { [uuid: ArenaUuid]: boolean }
   /**
    * Whether the node children (by definition UUID) are editable (true) or read-only (false).
    * If not defined, the children are editable by default.
    */
-  cEdit?: { [uuid: string]: boolean }
+  cEdit?: { [uuid: ArenaUuid]: boolean }
   /**
    * Whether the node children (by definition UUID) are required because their "required if" condition is met (true).
    * If not defined, the children are not required by a condition (only true values are stored).
    */
-  cReq?: { [uuid: string]: boolean }
+  cReq?: { [uuid: ArenaUuid]: boolean }
   /**
    * Maximum number of children (by definition UUID) for the node.
    */
-  childrenMaxCount?: { [uuid: string]: number }
+  childrenMaxCount?: { [uuid: ArenaUuid]: number }
   /**
    * Minimum number of children (by definition UUID) for the node.
    */
-  childrenMinCount?: { [uuid: string]: number }
+  childrenMinCount?: { [uuid: ArenaUuid]: number }
   /**
    * Whether the node children (by definition UUID) are visible (true) or hidden (false).
    * If not defined, the children are visible by default.
    */
-  cVis?: { [uuid: string]: boolean }
+  cVis?: { [uuid: ArenaUuid]: boolean }
   /**
    * Hierarchy of code attribute ancestor UUIDs (according to the parent code defs specified).
    */
-  hCode?: string[]
+  hCode?: ArenaUuid[]
   /**
    * True if the value has been auto-filled from the node default value
    */
@@ -62,14 +63,14 @@ export interface ArenaRecordNode<V = any> {
   dateModified?: string
   id?: number
   meta?: ArenaRecordNodeMeta
-  nodeDefUuid: string
-  parentUuid?: string
-  recordUuid: string
+  nodeDefUuid: ArenaUuid
+  parentUuid?: ArenaUuid
+  recordUuid: ArenaUuid
   refData?: ArenaRecordNodeRefData
-  uuid: string
+  uuid: ArenaUuid
   value?: V
   placeholder?: boolean
-  surveyUuid?: string
+  surveyUuid?: ArenaUuid
 
   // transient status variables
   /**
@@ -87,5 +88,5 @@ export interface ArenaRecordNode<V = any> {
 }
 
 export interface ArenaRecordNodesMap {
-  [key: string]: ArenaRecordNode
+  [uuid: ArenaUuid]: ArenaRecordNode
 }

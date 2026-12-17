@@ -1,3 +1,4 @@
+import { ArenaUuid } from '../common'
 export type ArenaUserGroupQualifier = {
   name: string
   value: string
@@ -9,12 +10,12 @@ export type ArenaUserGroupProps = {
   /**
    * uuids of other groups of the same survey whose records the members can read but not edit
    */
-  readableGroupUuids?: string[]
+  readableGroupUuids?: ArenaUuid[]
 }
 
 export type ArenaUserGroup = {
-  uuid: string
-  surveyUuid?: string
+  uuid: ArenaUuid
+  surveyUuid?: ArenaUuid
   props: ArenaUserGroupProps
   dateCreated?: string
   dateModified?: string

@@ -5,6 +5,7 @@ import { ArenaSurvey } from '../survey'
 import { ArenaAreaOfInterestProvider } from './areaOfInterestProvider'
 import { ArenaCategoryItemProvider } from './categoryItemProvider'
 import { ArenaTaxonProvider } from './taxonProvider'
+import { ArenaUuid } from '../common'
 
 export interface NodeDefExpressionContext extends ArenaExpressionContext {
   survey: ArenaSurvey
@@ -14,11 +15,11 @@ export interface NodeDefExpressionContext extends ArenaExpressionContext {
   /**
    * Unique UUIDs of node definitions being visited during expression evaluation.
    */
-  referencedNodeDefUuids?: Set<string>
+  referencedNodeDefUuids?: Set<ArenaUuid>
   /**
    * Unique UUIDs of entity definitions whose nodes dates are used in the expression (nodeDateCreated, nodeDateModified).
    */
-  nodeDateReferencedNodeDefUuids?: Set<string>
+  nodeDateReferencedNodeDefUuids?: Set<ArenaUuid>
   selfReferenceAllowed?: boolean
   // true when the expression is used to filter code or taxon items
   itemsFilter?: boolean

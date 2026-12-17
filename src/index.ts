@@ -57,7 +57,7 @@ export type {
 } from './chain'
 
 export { TraverseMethod } from './common'
-export type { ArenaObject, ArenaService, ArenaDictionary, ArenaFactory, ArenaI18n } from './common'
+export type { ArenaObject, ArenaService, ArenaDictionary, ArenaFactory, ArenaI18n, ArenaUuid } from './common'
 
 export type { ArenaFlatDataExportOptions, ArenaExportInfoFactoryParams, ArenaExportInfo } from './dataExport'
 export {

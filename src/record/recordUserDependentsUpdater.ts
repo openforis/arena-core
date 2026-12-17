@@ -8,6 +8,7 @@ import { RecordNodesUpdater } from './recordNodesUpdater'
 import { getNodeCurrent } from './recordNodesUpdater/recordNodesDependentsUpdaterCommons'
 import { ArenaRecordNodesUpdateParams } from './recordNodesUpdater/recordNodesCreator'
 import { Records } from './records'
+import { ArenaUuid } from '../common'
 
 // functions whose result depends on the user editing the record
 const userDependentFunctionNames = ['userEmail', 'userIsRecordOwner', 'userName', 'userProp']
@@ -24,7 +25,7 @@ const usesUserDependentFunctions = (expressions: ArenaNodeDefExpression[]): bool
 
 type BooleanState = {
   getExpressions: (nodeDef: ArenaAnyNodeDef) => ArenaNodeDefExpression[]
-  assocValue: (parentNode: ArenaRecordNode, nodeDefUuid: string, value: boolean) => ArenaRecordNode
+  assocValue: (parentNode: ArenaRecordNode, nodeDefUuid: ArenaUuid, value: boolean) => ArenaRecordNode
 }
 
 // functions (not references) because of circular imports: NodeDefs is not defined yet when this module is loaded

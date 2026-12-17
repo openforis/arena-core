@@ -6,8 +6,9 @@ import { ArenaRecordUpdateOptions, RecordUpdateOptionsDefaults } from '../_recor
 import { ArenaRecord } from '../record'
 import { RecordValidations } from '../recordValidations'
 import { RecordUpdateResult } from './recordUpdateResult'
+import { ArenaUuid } from '../../common'
 
-const _getChildrenCountValidationParentUuid = (fieldKey: string): string | undefined => {
+const _getChildrenCountValidationParentUuid = (fieldKey: string): ArenaUuid | undefined => {
   if (!RecordValidations.isValidationChildrenCountKey(fieldKey)) return undefined
   // children count field key format: {prefix}{parentUuid}_{childDefUuid}
   const keyWithoutPrefix = fieldKey.substring(RecordValidations.prefixValidationFieldChildrenCount.length)
@@ -40,7 +41,7 @@ const _dissocValidationFieldsOfDeletedNodes = (params: {
 }
 
 export const removeNodes =
-  (nodeUuids: string[], options: ArenaRecordUpdateOptions = RecordUpdateOptionsDefaults) =>
+  (nodeUuids: ArenaUuid[], options: ArenaRecordUpdateOptions = RecordUpdateOptionsDefaults) =>
   (record: ArenaRecord): RecordUpdateResult => {
     const { sideEffect, updateNodesIndex } = { ...RecordUpdateOptionsDefaults, ...options }
 
@@ -90,6 +91,6 @@ export const removeNodes =
   }
 
 export const removeNode =
-  (nodeUuid: string, options: ArenaRecordUpdateOptions = RecordUpdateOptionsDefaults) =>
+  (nodeUuid: ArenaUuid, options: ArenaRecordUpdateOptions = RecordUpdateOptionsDefaults) =>
   (record: ArenaRecord): RecordUpdateResult =>
     removeNodes([nodeUuid], options)(record)

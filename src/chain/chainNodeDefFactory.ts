@@ -1,10 +1,10 @@
-import { ArenaFactory } from '../common'
+import { ArenaFactory, ArenaUuid } from '../common'
 import { UUIDs } from '../utils'
 import { ArenaChainNodeDef } from './chainNodeDef'
 
 type ChainNodeDefCreateParams = {
-  chainUuid: string
-  nodeDefUuid: string
+  chainUuid: ArenaUuid
+  nodeDefUuid: ArenaUuid
 }
 
 export const ChainNodeDefFactory: ArenaFactory<ArenaChainNodeDef, ChainNodeDefCreateParams> = {

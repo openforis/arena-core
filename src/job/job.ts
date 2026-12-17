@@ -1,5 +1,6 @@
 import { ArenaJobSerialized } from './jobSerialized'
 import { JobStatus } from './status'
+import { ArenaUuid } from '../common'
 
 /**
  * Asynchronous task handler.
@@ -13,7 +14,7 @@ import { JobStatus } from './status'
  * -- canceled
  *  */
 export interface ArenaJob<R> {
-  readonly uuid: string
+  readonly uuid: ArenaUuid
   readonly type: string
   status: JobStatus
   /**
