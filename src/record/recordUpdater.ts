@@ -11,6 +11,7 @@ import { ArenaRecordNodeCreateParams, ArenaRecordNodesUpdateParams } from './rec
 import { Records } from './records'
 import { RecordValidator } from './recordValidator'
 import { ArenaUuid } from '../common'
+import { updateUserDependents } from './recordUserDependentsUpdater'
 
 const validationDependencyTypes = [
   SurveyDependencyType.validations,
@@ -295,4 +296,6 @@ export const RecordUpdater = {
   /** Deletes the nodes and their descendants and updates dependents (applicability, default values, calculations...) and validation */
   deleteNodes,
   updateAppInfoDependents,
+  /** Evaluates again, for the given user, the state of the nodes whose expressions use userProp, userName... */
+  updateUserDependents,
 }
