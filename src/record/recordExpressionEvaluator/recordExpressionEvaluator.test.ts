@@ -473,6 +473,11 @@ describe('RecordExpressionEvaluator', () => {
     { expression: 'gps_model.toLowerCase()', result: 'abc-123-xyz' },
     { expression: 'gps_model.substring(4,7)', result: '123' },
     { expression: 'gps_model.length', result: 11 },
+    // method calls followed by member or index access
+    { expression: 'gps_model.split("-").length', result: 3 },
+    { expression: 'gps_model.split("-")[1]', result: '123' },
+    { expression: 'gps_model.toLowerCase().length', result: 11 },
+    { expression: 'cluster_id.toFixed(1).length', result: 4 },
     // native properties (array of attribute values)
     { expression: 'plot[0].plot_multiple_number.includes(10)', result: true },
     { expression: 'plot[0].plot_multiple_number.includes(30)', result: false },
