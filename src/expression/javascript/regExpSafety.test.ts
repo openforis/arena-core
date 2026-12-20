@@ -15,6 +15,8 @@ describe('isUnsafeRegExpSource', () => {
     // repetitions with a high maximum
     '(a+){1,1000}',
     '(?:\\w*){2,10}',
+    '(.*a){10}',
+    '(a+){4}',
     // overlapping alternatives
     '^(a|aa)+$',
     '(?:a|aa)*',
@@ -47,6 +49,10 @@ describe('isUnsafeRegExpSource', () => {
     '(\\+)+',
     '([+*])+',
     '(a+){1,3}',
+    '(a+){3}',
+    '(ab){10}',
+    '(\\d{3}){5}',
+    'a{10}',
     '(?:abc)?',
     // alternatives starting with different literal characters
     '^(a|b)+$',

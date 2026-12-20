@@ -6,7 +6,7 @@
 // maximum length of the strings that regular expressions are applied to in expressions
 export const REG_EXP_INPUT_MAX_LENGTH = 1000
 
-// repetitions of a group with a higher maximum (e.g. {1,1000}) are as dangerous as unbounded ones
+// repetitions of a group with a higher maximum (e.g. {1,1000} or {10}) are as dangerous as unbounded ones
 const GROUP_REPETITIONS_MAX = 3
 
 // characters that, right after an atom, quantify it (including "?", which makes it optional)
@@ -18,21 +18,21 @@ const specialChars = new Set(['\\', '[', ']', '(', ')', '|', '.', '^', '$', '*',
 const isQuantifierAt = (source: string, index: number): boolean => {
   const char = source[index]
   if (char === '*' || char === '+') return true
-  // {n,m} or {n,} (exact {n} repetitions don't multiply the ways a string can be matched)
+  // {n,m} or {n,} (exact {n} repetitions of a single atom match only one way)
   return char === '{' && /^\{\d+,\d*\}/.test(source.substring(index))
 }
 
 /**
  * Returns true if the quantifier at the specified index repeats the preceding atom an unbounded number of times:
- * *, +, {n,} or {n,m} with m greater than GROUP_REPETITIONS_MAX.
+ * *, +, {n,}, {n,m} with m greater than GROUP_REPETITIONS_MAX or {n} with n greater than GROUP_REPETITIONS_MAX.
  */
 const isUnboundedQuantifierAt = (source: string, index: number): boolean => {
   const char = source[index]
   if (char === '*' || char === '+') return true
-  const match = /^\{\d+(,(\d*))?\}/.exec(source.substring(index))
+  const match = /^\{(\d+)(,(\d*))?\}/.exec(source.substring(index))
   if (!match) return false
-  const [, comma, max] = match
-  if (!comma) return false // exact {n}
+  const [, n, comma, max] = match
+  if (!comma) return Number(n) > GROUP_REPETITIONS_MAX // exact {n}
   return !max || Number(max) > GROUP_REPETITIONS_MAX
 }
 

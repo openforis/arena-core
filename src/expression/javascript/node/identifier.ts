@@ -3,8 +3,14 @@ import { ArenaExpressionContext } from '../../context'
 import { ExpressionNodeEvaluator, ArenaIdentifierExpression } from '../../node'
 import { getGlobalObjectProperty, isForbiddenPropertyName, isForbiddenValue } from '../global'
 
+// call, apply and bind would invoke native methods without the checks done on their arguments (see CallEvaluator)
+const functionMethodNames = new Set(['call', 'apply', 'bind'])
+
 const getNativeProperty = (name: string, object: any) => {
   if (isForbiddenPropertyName(name) || isForbiddenValue(object)) {
+    return undefined
+  }
+  if (typeof object === 'function' && functionMethodNames.has(name)) {
     return undefined
   }
   const prop = object?.[name]
