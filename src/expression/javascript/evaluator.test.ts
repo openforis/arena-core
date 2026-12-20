@@ -153,6 +153,19 @@ describe('JavascriptExpressionEvaluator Object and Function access', () => {
   })
 })
 
+describe('JavascriptExpressionEvaluator unknown identifiers and functions', () => {
+  test.each(['constructor', 'toString', 'hasOwnProperty'])('identifier %s not found', async (expression) => {
+    await expect(new JavascriptExpressionEvaluator().evaluate(expression)).rejects.toMatchObject({
+      key: 'expression.identifierNotFound',
+    })
+  })
+  test.each(['valueOf()', 'toString()', 'constructor()'])('function %s not found', async (expression) => {
+    await expect(new JavascriptExpressionEvaluator().evaluate(expression)).rejects.toMatchObject({
+      key: 'expression.undefinedFunction',
+    })
+  })
+})
+
 describe('JavascriptExpressionEvaluator parsed expressions cache', () => {
   test('evaluates correctly the same expressions after many other expressions have been cached', async () => {
     const evaluator = new JavascriptExpressionEvaluator()

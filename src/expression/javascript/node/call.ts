@@ -95,8 +95,7 @@ export class CallEvaluator<C extends ArenaExpressionContext> extends ExpressionN
 
     const { name: fnName } = callee
 
-    const functionInfo = this.evaluator.functions[fnName]
-    if (functionInfo) {
+    if (Object.hasOwn(this.evaluator.functions, fnName)) {
       // The function is among the custom functions.
       return this.evaluateCustomIdentifier(expressionNode, fnName)
     }

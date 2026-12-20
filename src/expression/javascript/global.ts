@@ -19,7 +19,7 @@ export const isForbiddenPropertyName = (name: string): boolean =>
 export const isForbiddenValue = (value: any): boolean => value === Object || value === Function
 
 export const getGlobalObjectProperty = (name: string, object: any): any => {
-  const globalObject = globalObjectsDictionary[name]
+  const globalObject = Object.hasOwn(globalObjectsDictionary, name) ? globalObjectsDictionary[name] : undefined
   if (globalObject) {
     return globalObject
   }
