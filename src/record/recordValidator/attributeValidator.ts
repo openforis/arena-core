@@ -24,7 +24,11 @@ import { Records } from '../records'
 import { RecordValidations } from '../recordValidations'
 import { AttributeKeyValidator, createEntityKeysCache, EntityKeysCache } from './attributeKeyValidator'
 import { AttributeTypeValidator } from './attributeTypeValidator'
-import { AttributeUniqueValidator } from './attributeUniqueValidator'
+import {
+  AttributeUniqueValidator,
+  createUniqueAttributesCache,
+  UniqueAttributesCache,
+} from './attributeUniqueValidator'
 
 const expressionEvaluator = new RecordExpressionEvaluator()
 
@@ -188,7 +192,12 @@ const _validateNodeValidations =
     return validationResult
   }
 
-const validateAttribute = async (params: ArenaAttributeValidatorParams & { entityKeysCache?: EntityKeysCache }) => {
+const validateAttribute = async (
+  params: ArenaAttributeValidatorParams & {
+    entityKeysCache?: EntityKeysCache
+    uniqueAttributesCache?: UniqueAttributesCache
+  }
+) => {
   const { survey, record, attribute } = params
   if (Records.isNodeApplicable(attribute)(record)) {
     const nodeDef = Surveys.getNodeDefByUuid({ survey, uuid: attribute.nodeDefUuid })
@@ -348,15 +357,21 @@ const validateSelfAndDependentSortedAttributes = async (
 ): Promise<ArenaValidationFields> => {
   const nodesToValidate: ArenaRecordNode[] = findSortedNodesToValidate(params)
   const validationsByNodeUuid: ArenaValidationFields = {}
-  // the record doesn't change during the validation: entity keys can be cached
+  // the record doesn't change during the validation: entity keys and unique attribute values can be cached
   const entityKeysCache = createEntityKeysCache()
+  const uniqueAttributesCache = createUniqueAttributesCache()
 
   for (const nodeToValidate of nodesToValidate) {
     const nodeUuid = nodeToValidate.uuid
     // Validate only attributes not deleted and not validated already
     if (!nodeToValidate.deleted && !validationsByNodeUuid[nodeUuid]) {
       // sequential: avoid concurrent item/taxon lookups on large node sets
-      const attributeValidatorParams = { ...params, attribute: nodeToValidate, entityKeysCache }
+      const attributeValidatorParams = {
+        ...params,
+        attribute: nodeToValidate,
+        entityKeysCache,
+        uniqueAttributesCache,
+      }
       validationsByNodeUuid[nodeUuid] = await validateAttribute(attributeValidatorParams) // NOSONAR
     }
   }
