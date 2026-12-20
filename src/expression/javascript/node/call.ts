@@ -64,8 +64,9 @@ export class CallEvaluator<C extends ArenaExpressionContext> extends ExpressionN
     const { arguments: exprArgs } = expressionNode
 
     // evaluate the callee object only once: evaluating it again to find the function would take exponential time
-    // with chained calls (e.g. text.trim().toUpperCase().toLowerCase())
-    const fnObject = await this.evaluator.evaluateNode(callee.object, this.context)
+    // with chained calls (e.g. text.trim().toUpperCase().toLowerCase());
+    // the method must run on the node value, even when the call is part of a member chain (e.g. text.split('-').length)
+    const fnObject = await this.evaluator.evaluateNode(callee.object, { ...this.context, evaluateToNode: false })
     if (fnObject === null || fnObject === undefined) return null
 
     // find the function (e.g. Math.round or text.toUpperCase) among the properties of the already evaluated object
