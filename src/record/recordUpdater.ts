@@ -86,6 +86,7 @@ const _onRecordNodesCreateOrUpdate = async (
     categoryItemProvider,
     taxonProvider,
     areaOfInterestProvider,
+    timezoneOffset,
     additionalNodesToValidate,
     dateModified,
   } = params
@@ -122,6 +123,7 @@ const _onRecordNodesCreateOrUpdate = async (
     categoryItemProvider,
     taxonProvider,
     areaOfInterestProvider,
+    timezoneOffset,
     record: updatedRecord,
     nodes: nodesToValidate,
   })
