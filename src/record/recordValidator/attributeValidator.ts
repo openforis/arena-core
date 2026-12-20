@@ -165,27 +165,25 @@ const _validateNodeValidations =
       stopAtFirstFound: false,
     })
 
-    let validationResult = ValidationResultFactory.createInstance()
+    const failedExpressions = applicableExpressionsEval
+      .filter(({ value: valid }) => !valid)
+      .map(({ expression }) => expression)
+    // report an error (severity not set = error) even when a warning validation fails first
+    const failedExpression =
+      failedExpressions.find((expression) => expression.severity !== ValidationSeverity.warning) ?? failedExpressions[0]
+    if (!failedExpression) return ValidationResultFactory.createInstance()
 
-    for (const { expression, value: valid } of applicableExpressionsEval) {
-      if (!valid) {
-        const messages = _getValidationMessagesWithDefault({
-          survey,
-          expression,
-          defaultMessage: expression.expression,
-        })
-
-        validationResult = ValidationResultFactory.createInstance({
-          valid: false,
-          key: 'record.attribute.customValidation',
-          severity: expression.severity,
-          messages,
-        })
-        break
-      }
-    }
-
-    return validationResult
+    const messages = _getValidationMessagesWithDefault({
+      survey,
+      expression: failedExpression,
+      defaultMessage: failedExpression.expression,
+    })
+    return ValidationResultFactory.createInstance({
+      valid: false,
+      key: 'record.attribute.customValidation',
+      severity: failedExpression.severity,
+      messages,
+    })
   }
 
 const validateAttribute = async (params: ArenaAttributeValidatorParams & { entityKeysCache?: EntityKeysCache }) => {
