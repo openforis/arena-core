@@ -6,7 +6,8 @@
 // maximum length of the strings that regular expressions are applied to in expressions
 export const REG_EXP_INPUT_MAX_LENGTH = 1000
 
-// repetitions of a group with a higher maximum (e.g. {1,1000} or {10}) are as dangerous as unbounded ones
+// repetitions of a group with a higher maximum (e.g. {1,1000}, {10} or nested {2} groups) are as dangerous as
+// unbounded ones
 const GROUP_REPETITIONS_MAX = 3
 
 // characters that, right after an atom, quantify it (including "?", which makes it optional)
@@ -23,17 +24,17 @@ const isQuantifierAt = (source: string, index: number): boolean => {
 }
 
 /**
- * Returns true if the quantifier at the specified index repeats the preceding atom an unbounded number of times:
- * *, +, {n,}, {n,m} with m greater than GROUP_REPETITIONS_MAX or {n} with n greater than GROUP_REPETITIONS_MAX.
+ * Returns the maximum number of times the quantifier at the specified index repeats the preceding atom:
+ * Infinity for *, +, {n,}, m for {n,m}, n for {n}, 1 for ? or no quantifier.
  */
-const isUnboundedQuantifierAt = (source: string, index: number): boolean => {
+const getRepetitionsAt = (source: string, index: number): number => {
   const char = source[index]
-  if (char === '*' || char === '+') return true
+  if (char === '*' || char === '+') return Infinity
   const match = /^\{(\d+)(,(\d*))?\}/.exec(source.substring(index))
-  if (!match) return false
+  if (!match) return 1
   const [, n, comma, max] = match
-  if (!comma) return Number(n) > GROUP_REPETITIONS_MAX // exact {n}
-  return !max || Number(max) > GROUP_REPETITIONS_MAX
+  if (!comma) return Number(n) // exact {n}
+  return max ? Number(max) : Infinity
 }
 
 const skipEscape = (index: number): number => index + 2
@@ -88,12 +89,15 @@ type GroupState = {
   ambiguous: boolean
   // first characters of the alternatives (null if not a single literal character)
   alternativesFirstChars: (string | null)[]
+  // maximum repetitions of the quantified or ambiguous groups it contains (product of the nested group counts)
+  repetitions: number
 }
 
 const createGroupState = (source: string, contentStartIndex: number): GroupState => ({
   quantified: false,
   ambiguous: false,
   alternativesFirstChars: [getAlternativeFirstChar(source, contentStartIndex)],
+  repetitions: 1,
 })
 
 /**
@@ -110,17 +114,19 @@ const hasAmbiguousAlternatives = (group: GroupState): boolean => {
 /**
  * Closes the group ending at the specified index (position of the ")").
  * Returns true if the group contains a quantifier or ambiguous alternatives and it's repeated
- * by an unbounded quantifier.
+ * (together with the groups it is nested in, so far) more than GROUP_REPETITIONS_MAX times.
  */
 const closeGroup = (source: string, index: number, groupsStack: GroupState[]): boolean => {
   const group = groupsStack.pop()
   if (!group) return false
   const ambiguous = group.ambiguous || hasAmbiguousAlternatives(group)
-  if ((group.quantified || ambiguous) && isUnboundedQuantifierAt(source, index + 1)) {
+  const repetitions = group.quantified || ambiguous ? group.repetitions * getRepetitionsAt(source, index + 1) : 1
+  if (repetitions > GROUP_REPETITIONS_MAX) {
     return true
   }
   const parent = groupsStack.at(-1)
   if (parent) {
+    parent.repetitions = Math.max(parent.repetitions, repetitions)
     parent.quantified = parent.quantified || group.quantified || isQuantifierAt(source, index + 1)
     // the parent group could be repeated
     parent.ambiguous = parent.ambiguous || ambiguous
@@ -130,7 +136,8 @@ const closeGroup = (source: string, index: number, groupsStack: GroupState[]): b
 
 /**
  * Returns true if the specified regular expression source contains a group repeated by an unbounded quantifier
- * (*, +, {n,} or {n,m} with a high m) that contains:
+ * (*, +, {n,}, {n,m} with a high m, {n} with a high n, or nested group counts with a high product, e.g. ((a+){2}){2})
+ * that contains:
  * - a quantifier itself (star height > 1), e.g. (a+)+, (\w*)* or (x{1,3})+
  * - alternatives that can match the same string, e.g. (a|aa)+, (a|.)* or (\d|-)+
  *   (alternatives are considered safe only if they start with different literal characters, e.g. (ab|cd)+).

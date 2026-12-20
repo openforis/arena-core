@@ -17,6 +17,13 @@ describe('isUnsafeRegExpSource', () => {
     '(?:\\w*){2,10}',
     '(.*a){10}',
     '(a+){4}',
+    // nested repetitions (their counts multiply)
+    '((a+){3}){3}',
+    '((a+){2}){2}',
+    '((.*a){3}){3}',
+    '((a+){1,3}){1,3}',
+    '(((a+){2}b)c){2}',
+    '((a|aa){2}){2}',
     // overlapping alternatives
     '^(a|aa)+$',
     '(?:a|aa)*',
@@ -53,6 +60,8 @@ describe('isUnsafeRegExpSource', () => {
     '(ab){10}',
     '(\\d{3}){5}',
     'a{10}',
+    '((a+)b){3}',
+    '((ab){10}){2}',
     '(?:abc)?',
     // alternatives starting with different literal characters
     '^(a|b)+$',
