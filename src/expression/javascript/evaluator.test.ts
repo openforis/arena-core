@@ -53,6 +53,14 @@ const queries: Query[] = [
   { expression: '"a" + null', result: null },
   { expression: 'null + "a"', result: null },
   { expression: '1 + null', result: null },
+  // logical operators: the right operand is evaluated only when needed
+  { expression: 'false && Math.unknownFunc(1)', result: false },
+  { expression: 'false && null', result: false },
+  { expression: 'true || Math.unknownFunc(1)', result: true },
+  { expression: 'true && Math.unknownFunc(1)', error: true },
+  { expression: 'null && false', result: null },
+  { expression: 'true && null', result: null },
+  { expression: 'false || null', result: false },
   // global objects: Unknown object/function
   { expression: 'Math.unknownFunc(1)', error: true },
   { expression: 'Invalid.func(1)', error: true },
