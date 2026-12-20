@@ -165,6 +165,18 @@ const removeNode =
   (index: RecordNodesIndex): RecordNodesIndex =>
     removeNodes([node], options)(index)
 
+const _copyDeep = (value: any): any => {
+  if (value === null || typeof value !== 'object') return value
+  const copy: any = {}
+  for (const [key, child] of Object.entries(value)) {
+    copy[key] = _copyDeep(child)
+  }
+  return copy
+}
+
+// deep copy: the copy can then be modified with sideEffect=true without modifying the original index
+const copyIndex = (index: RecordNodesIndex): RecordNodesIndex => _copyDeep(index)
+
 const _isSameHierarchyCode = (nodeA: ArenaRecordNode, nodeB: ArenaRecordNode): boolean => {
   const hCodeA = nodeA.meta?.hCode ?? []
   const hCodeB = nodeB.meta?.hCode ?? []
@@ -193,6 +205,7 @@ const isNodeIndexUnchanged = (params: {
 export const RecordNodesIndexUpdater = {
   addNode,
   addNodes,
+  copyIndex,
   initializeIndex,
   isNodeIndexUnchanged,
   removeNode,

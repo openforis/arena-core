@@ -10,6 +10,7 @@ import {
   getNodeByUuid,
   getNodesByDefUuid,
 } from '../_records/recordGetters'
+import { createRecordDraft, releaseRecordDraft } from '../_records/recordUpdater'
 import { RecordNodePointers } from '../nodePointers'
 import { ArenaRecord } from '../record'
 import { updateSelfAndDependentsApplicable } from './recordNodeDependentsApplicableUpdater'
@@ -136,13 +137,7 @@ const getNodeDatesDependentNodes = (params: {
   return result
 }
 
-/**
- * Updates the dependents of the specified nodes (applicability, default values, calculations, etc.).
- * The date modified of the ancestors of the modified nodes is updated too (see isModificationPropagatedToAncestors).
- * @param params.nodes - Nodes created, updated or deleted.
- * @param params.nodesToEvaluate - Nodes not modified whose dependents must be updated (e.g. the app info dependents).
- */
-export const updateNodesDependents = async (
+const _updateNodesDependents = async (
   params: ArenaRecordNodesUpdateParams & {
     nodes: ArenaRecordNodesMap
     nodesToEvaluate?: ArenaRecordNodesMap
@@ -236,4 +231,29 @@ export const updateNodesDependents = async (
   }
 
   return updateResult
+}
+
+/**
+ * Updates the dependents of the specified nodes (applicability, default values, calculations, etc.).
+ * The date modified of the ancestors of the modified nodes is updated too (see isModificationPropagatedToAncestors).
+ * @param params.nodes - Nodes created, updated or deleted.
+ * @param params.nodesToEvaluate - Nodes not modified whose dependents must be updated (e.g. the app info dependents).
+ */
+export const updateNodesDependents = async (
+  params: ArenaRecordNodesUpdateParams & {
+    nodes: ArenaRecordNodesMap
+    nodesToEvaluate?: ArenaRecordNodesMap
+  }
+): Promise<RecordUpdateResult> => {
+  const { record, sideEffect = false } = params
+  if (sideEffect) {
+    return _updateNodesDependents(params)
+  }
+  // the nodes updated are added to a private copy of the record: the record nodes are copied only once
+  const recordDraft = createRecordDraft(record)
+  try {
+    return await _updateNodesDependents({ ...params, record: recordDraft })
+  } finally {
+    releaseRecordDraft(recordDraft)
+  }
 }
