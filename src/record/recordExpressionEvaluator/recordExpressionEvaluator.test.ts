@@ -86,6 +86,35 @@ describe('RecordExpressionEvaluator', () => {
     expect(prevCycleValues).toEqual([prevCycleRemarks.value])
   })
 
+  test('prevCycleValue / prevCycleValues of code and taxon attributes evaluate to their codes', async () => {
+    const currentRecord = createTestRecord({ user, survey })
+    currentRecord.cycle = '1'
+    const prevCycleRecord = createTestRecord({ user, survey })
+    prevCycleRecord.cycle = '0'
+
+    const evaluator = new RecordExpressionEvaluator()
+    const evaluate = (expression: string, path: string) => {
+      const nodeCurrent = TestUtils.getNodeByPath({ survey, record: currentRecord, path })
+      const nodeContext = Records.getParent(nodeCurrent)(currentRecord)
+      if (!nodeContext) throw new Error(`Cannot find context node: ${path}`)
+      const context: ArenaRecordExpressionContext = {
+        user,
+        survey,
+        record: currentRecord,
+        prevCycleRecord,
+        nodeContext,
+        nodeCurrent,
+        object: nodeContext,
+      }
+      return evaluator.evaluate(expression, context)
+    }
+
+    expect(await evaluate('prevCycleValue(cluster_region)', 'cluster.cluster_region')).toBe('2')
+    expect(await evaluate('prevCycleValues(cluster_region)', 'cluster.cluster_region')).toEqual(['2'])
+    expect(await evaluate('prevCycleValue(cluster_region) == cluster_region', 'cluster.cluster_region')).toBe(true)
+    expect(await evaluate('prevCycleValue(tree_species)', 'cluster.plot[0].tree[0].tree_species')).toBe('AFZ/QUA')
+  })
+
   test('numberToWords(value) uses the language passed in the expression context', async () => {
     const nodeCurrent = TestUtils.getNodeByPath({ survey, record, path: 'cluster.remarks' })
     const nodeContext = Records.getParent(nodeCurrent)(record)
