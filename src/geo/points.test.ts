@@ -92,6 +92,19 @@ describe('Points test', () => {
     const valid = Points.isValid(point)
     expect(valid).toBeFalsy()
   })
+  test('validate invalid coordinate (blank or non numeric x or y)', () => {
+    for (const [x, y] of [
+      [' ', ' '],
+      [' ', 10],
+      [10, 'abc'],
+      [true, 10],
+    ]) {
+      expect(Points.isValid({ srs: '4326', x, y } as any)).toBe(false)
+    }
+  })
+  test('validate valid coordinate (numeric strings)', () => {
+    expect(Points.isValid({ srs: '4326', x: '144.5', y: ' -6.3 ' } as any)).toBe(true)
+  })
   test('validate invalid coordinate (invalid y)', () => {
     const point = PointFactory.createInstance({ x: 144.50234, y: -96.321367 })
     const valid = Points.isValid(point)

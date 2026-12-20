@@ -50,6 +50,38 @@ describe('Numbers.formatDecimal', () => {
     expect(Numbers.formatDecimal(Number.NaN)).toBeNull()
     expect(Numbers.formatInteger(undefined)).toBeNull()
   })
+
+  test('blank or non numeric value: null', () => {
+    for (const value of ['', ' ', '1,5', 'abc', '0x10', true]) {
+      expect(Numbers.formatDecimal(value as any, 2)).toBeNull()
+      expect(Numbers.formatInteger(value as any)).toBeNull()
+    }
+  })
+
+  test('numeric string', () => {
+    expect(Numbers.formatDecimal('1234.5678' as any, 2)).toBe('1,234.57')
+    expect(Numbers.formatInteger(' 12 ' as any)).toBe('12')
+  })
+})
+
+describe('Numbers.isFloat and Numbers.isInteger', () => {
+  test.each([0, 12, -3, '12', ' 12 ', '-3', '1e3'])('%p is a valid integer and float', (value) => {
+    expect(Numbers.isInteger(value)).toBe(true)
+    expect(Numbers.isFloat(value)).toBe(true)
+  })
+
+  test.each([1.5, '1.5', '.5', '-0.25'])('%p is a valid float but not an integer', (value) => {
+    expect(Numbers.isFloat(value)).toBe(true)
+    expect(Numbers.isInteger(value)).toBe(false)
+  })
+
+  test.each([null, undefined, '', ' ', '\t', 'abc', '1,5', '0x10', '0b1', '0o7', true, false, Infinity, 'Infinity'])(
+    '%p is not a valid integer nor float',
+    (value) => {
+      expect(Numbers.isInteger(value)).toBe(false)
+      expect(Numbers.isFloat(value)).toBe(false)
+    }
+  )
 })
 
 describe('Numbers.limit', () => {
