@@ -97,6 +97,10 @@ describe('getValueEqualityKey', () => {
       { code: 1 },
       { code: '' },
       { label: 'a' },
+      // items not in the survey ref data
+      { itemUuid: 'item-1' },
+      { itemUuid: 'item-2' },
+      { itemUuid: 'item-1', code: '1' },
     ],
     [NodeDefType.date]: [...emptyValues, '2024-03-01', '01/03/2024', '2024-03-02', 'not a date'],
     [NodeDefType.decimal]: [...emptyValues, 1, '1', 1.5, '1.5', '1.50', 0, '0', -1],
@@ -126,6 +130,16 @@ describe('getValueEqualityKey', () => {
         }
       }
     }
+  })
+
+  test('code values with the same item not in the survey ref data are equal and have the same key', () => {
+    const nodeDef = { type: NodeDefType.code } as any
+    const value = { itemUuid: 'item-1' }
+    const valueSearch = { itemUuid: 'item-1' }
+    expect(RecordNodeValues.isValueEqual({ survey, nodeDef, value, valueSearch })).toBe(true)
+    const key = getValueEqualityKey({ survey, nodeDef, value })
+    expect(key).toBeDefined()
+    expect(key).toBe(getValueEqualityKey({ survey, nodeDef, value: valueSearch }))
   })
 
   test('keys cannot be built for values that are not equal to their copies', () => {
