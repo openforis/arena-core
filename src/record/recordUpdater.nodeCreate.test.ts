@@ -62,6 +62,37 @@ describe('RecordUpdater - node create', () => {
     expect(identifierValidation.valid).toBeFalsy()
   })
 
+  test('Default value from the previous cycle (code attribute)', async () => {
+    const survey = await new SurveyBuilder(
+      user,
+      entityDef(
+        'root_entity',
+        integerDef('identifier').key(),
+        codeDef('region', 'region_category').defaultValue('prevCycleValue(region)')
+      )
+    )
+      .categories(category('region_category').levels('level_1').items(categoryItem('1'), categoryItem('2')))
+      .build()
+    for (const nodeDef of Object.values(survey.nodeDefs!)) {
+      nodeDef.props.cycles = ['0', '1']
+    }
+
+    const prevCycleRecord = new RecordBuilder(
+      user,
+      survey,
+      entity('root_entity', attribute('identifier', 1), attribute('region', '2'))
+    ).build()
+    prevCycleRecord.cycle = '0'
+    const prevCycleRegion = TestUtils.getNodeByPath({ survey, record: prevCycleRecord, path: 'root_entity.region' })
+
+    const record = RecordFactory.createInstance({ surveyUuid: survey.uuid, user, cycle: '1' })
+    const updateResult = await RecordUpdater.createRootEntity({ user, survey, record, prevCycleRecord })
+
+    const region = TestUtils.getNodeByPath({ survey, record: updateResult.record, path: 'root_entity.region' })
+    expect(region.value?.itemUuid).toBeDefined()
+    expect(region.value?.itemUuid).toEqual(prevCycleRegion.value?.itemUuid)
+  })
+
   test('Enumerated entity creation', async () => {
     const survey = await new SurveyBuilder(
       user,
