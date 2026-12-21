@@ -229,16 +229,22 @@ export class FlatDataExportModel {
     const { includeAncestorAttributes } = options
 
     const ancestorsColumns: Column[] = []
+    // context node defs get their own columns (e.g. a multiple attribute is also an attribute of its parent entity)
+    const contextNodeDefUuids = new Set(
+      this.extractAncestorAttributeDefs(nodeDefContext).map((nodeDef) => nodeDef.uuid)
+    )
 
     Surveys.visitAncestorsAndSelfNodeDef({
       survey,
       nodeDef: nodeDefContext,
       visitor: (nodeDefAncestor) => {
-        const ancestorAttributeDefs = includeAncestorAttributes
-          ? // include all ancestor attributes
-            this.extractAncestorAttributeDefs(nodeDefAncestor)
-          : // consider only ancestor key attributes
-            Surveys.getNodeDefKeys({ survey, cycle, nodeDef: nodeDefAncestor })
+        const ancestorAttributeDefs = (
+          includeAncestorAttributes
+            ? // include all ancestor attributes
+              this.extractAncestorAttributeDefs(nodeDefAncestor)
+            : // consider only ancestor key attributes
+              Surveys.getNodeDefKeys({ survey, cycle, nodeDef: nodeDefAncestor })
+        ).filter((nodeDef) => !contextNodeDefUuids.has(nodeDef.uuid))
         const ancestorColumns = this._createColumnsFromAttributeDefs(ancestorAttributeDefs)
         ancestorsColumns.unshift(...ancestorColumns)
       },

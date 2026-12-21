@@ -113,7 +113,13 @@ describe('NodeDefExpressionValidator', () => {
     { expression: "remarks.match('a+$')", validationResult: true, referencedNodeDefNames: ['remarks'] },
     // properties leading to Object, Function or prototypes are not accessible
     { expression: 'Math.constructor', validationResult: false },
+    // both operands of logical operators are validated
+    { expression: 'false && Math.unknownFunc(1)', validationResult: false },
     { expression: 'remarks.__proto__', validationResult: false },
+    // unknown identifiers and functions
+    { expression: 'toString', validationResult: false },
+    { expression: 'hasOwnProperty', validationResult: false },
+    { expression: 'valueOf()', validationResult: false },
     {
       expression: `taxonProp('trees', 'max_height', species)`,
       nodeDef: 'tree_height',

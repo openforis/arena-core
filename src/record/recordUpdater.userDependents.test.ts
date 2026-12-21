@@ -6,6 +6,7 @@ import { ArenaSurvey, Surveys } from '../survey'
 import { SurveyBuilder, SurveyObjectBuilders } from '../tests/builder/surveyBuilder'
 import { createTestAdminUser } from '../tests/data'
 import { TestUtils } from '../tests/testUtils'
+import { Validations } from '../validation'
 import { RecordFactory } from './factory'
 import { ArenaRecord } from './record'
 import { RecordUpdater } from './recordUpdater'
@@ -115,5 +116,83 @@ describe('RecordUpdater - user dependents', () => {
 
     expect(isChildEditable(recordUpdated, 'root_entity', 'transport_data')).toBe(false)
     expect(isChildEditable(recordUpdated, 'transport_data', 'checkpoint_control')).toBe(false)
+  })
+})
+
+describe('RecordUpdater - user dependents: dependent nodes and validation', () => {
+  const DATE_MODIFIED = '2020-01-01T00:00:00.000Z'
+  let surveyProfiles: ArenaSurvey
+
+  const createUser = (profile: string): ArenaUser =>
+    UserFactory.createInstance({ email: `${profile}@openforis.org`, name: profile, extra: { profile } })
+
+  const getNode = (record: ArenaRecord, name: string) =>
+    Records.getNodesByDefUuid(Surveys.getNodeDefByName({ survey: surveyProfiles, name }).uuid)(record)[0]
+
+  const isNodeValid = (record: ArenaRecord, name: string): boolean =>
+    Validations.getFieldValidation(getNode(record, name).uuid)(Validations.getValidation(record)).valid
+
+  const createRecord = async (user: ArenaUser): Promise<ArenaRecord> => {
+    const record = RecordFactory.createInstance({ surveyUuid: surveyProfiles.uuid, user })
+    const { record: recordUpdated } = await RecordUpdater.createRootEntity({
+      user,
+      survey: surveyProfiles,
+      record,
+      dateModified: DATE_MODIFIED,
+    })
+    return recordUpdated
+  }
+
+  beforeAll(async () => {
+    surveyProfiles = await new SurveyBuilder(
+      createTestAdminUser(),
+      entityDef(
+        'root_entity',
+        integerDef('identifier').key(),
+        textDef('checkpoint_note').applyIf("userProp('profile') == 'checkpoint'").required(),
+        integerDef('checkpoint_default').applyIf("userProp('profile') == 'checkpoint'").defaultValue('5'),
+        textDef('checkpoint_required').requiredIf("userProp('profile') == 'checkpoint'")
+      )
+    ).build()
+  }, 10000)
+
+  test('applicability changed: default values applied and validation updated', async () => {
+    const record = await createRecord(createUser('company'))
+    expect(isNodeValid(record, 'checkpoint_note')).toBe(true)
+
+    const recordUpdated = await RecordUpdater.updateUserDependents({
+      user: createUser('checkpoint'),
+      survey: surveyProfiles,
+      record,
+    })
+
+    expect(isNodeValid(recordUpdated, 'checkpoint_note')).toBe(false)
+    expect(getNode(recordUpdated, 'checkpoint_default').value).toBe(5)
+  })
+
+  test('required if changed: required flag and validation updated', async () => {
+    const record = await createRecord(createUser('company'))
+    const requiredDefUuid = Surveys.getNodeDefByName({ survey: surveyProfiles, name: 'checkpoint_required' }).uuid
+    expect(RecordNodes.isChildRequired(getRoot(record), requiredDefUuid)).toBe(false)
+
+    const recordUpdated = await RecordUpdater.updateUserDependents({
+      user: createUser('checkpoint'),
+      survey: surveyProfiles,
+      record,
+    })
+
+    expect(RecordNodes.isChildRequired(getRoot(recordUpdated), requiredDefUuid)).toBe(true)
+    expect(isNodeValid(recordUpdated, 'checkpoint_required')).toBe(false)
+  })
+
+  test('nothing changed: record not modified', async () => {
+    const user = createUser('company')
+    const record = await createRecord(user)
+
+    const recordUpdated = await RecordUpdater.updateUserDependents({ user, survey: surveyProfiles, record })
+
+    expect(recordUpdated).toBe(record)
+    expect(getRoot(recordUpdated).dateModified).toBe(DATE_MODIFIED)
+    expect(recordUpdated.dateModified).toBe(record.dateModified)
   })
 })

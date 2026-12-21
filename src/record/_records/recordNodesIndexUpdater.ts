@@ -141,11 +141,6 @@ const addNodes =
     return draft.index
   }
 
-const addNode =
-  (node: ArenaRecordNode) =>
-  (index: RecordNodesIndex): RecordNodesIndex =>
-    addNodes({ [node.uuid]: node })(index)
-
 const initializeIndex = (record: ArenaRecord): RecordNodesIndex =>
   addNodes(record.nodes ?? {}, { sideEffect: true, sortNodes: true })({})
 
@@ -164,6 +159,9 @@ const removeNode =
   (node: ArenaRecordNode, options: ArenaMutationOptions = {}) =>
   (index: RecordNodesIndex): RecordNodesIndex =>
     removeNodes([node], options)(index)
+
+// deep copy: the copy can then be modified with sideEffect=true without modifying the original index
+const copyIndex = (index: RecordNodesIndex): RecordNodesIndex => Objects.cloneDeep(index)
 
 const _isSameHierarchyCode = (nodeA: ArenaRecordNode, nodeB: ArenaRecordNode): boolean => {
   const hCodeA = nodeA.meta?.hCode ?? []
@@ -191,8 +189,8 @@ const isNodeIndexUnchanged = (params: {
 }
 
 export const RecordNodesIndexUpdater = {
-  addNode,
   addNodes,
+  copyIndex,
   initializeIndex,
   isNodeIndexUnchanged,
   removeNode,

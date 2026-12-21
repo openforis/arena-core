@@ -53,6 +53,14 @@ const queries: Query[] = [
   { expression: '"a" + null', result: null },
   { expression: 'null + "a"', result: null },
   { expression: '1 + null', result: null },
+  // logical operators: the right operand is evaluated only when needed
+  { expression: 'false && Math.unknownFunc(1)', result: false },
+  { expression: 'false && null', result: false },
+  { expression: 'true || Math.unknownFunc(1)', result: true },
+  { expression: 'true && Math.unknownFunc(1)', error: true },
+  { expression: 'null && false', result: null },
+  { expression: 'true && null', result: null },
+  { expression: 'false || null', result: false },
   // global objects: Unknown object/function
   { expression: 'Math.unknownFunc(1)', error: true },
   { expression: 'Invalid.func(1)', error: true },
@@ -60,6 +68,8 @@ const queries: Query[] = [
   { expression: `Array.of(1,2,3).length`, result: 3 },
   // native functions of falsy values
   { expression: 'Math.round(0.1).toFixed(1)', result: '0.0' },
+  { expression: '(12 / 7).toFixed(2)', result: '1.71' },
+  { expression: `('abc').length`, result: 3 },
   { expression: `''.concat('a')`, result: 'a' },
   { expression: `Array.of(1,2,3).includes(2)`, result: true },
   { expression: `Array.of('a','b','c').includes('a')`, result: true },
@@ -131,6 +141,10 @@ describe('JavascriptExpressionEvaluator regular expressions safety', () => {
     ['/^(a+){1,1000}$/.test("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!")', 'expression.unsafeRegularExpression'],
     [`'${'a'.repeat(1001)}'.match('b')`, 'expression.regularExpressionInputTooLong'],
     [`'${'a'.repeat(1001)}'.search('b')`, 'expression.regularExpressionInputTooLong'],
+    // methods called through call, apply or bind
+    [`'a!'.match.call(null, '(a+)+$')`, 'expression.identifierNotFound'],
+    [`/a/.test.call(null, '${'x'.repeat(1001)}')`, 'expression.identifierNotFound'],
+    [`/a/.test.apply(null, ['${'x'.repeat(1001)}'])`, 'expression.identifierNotFound'],
   ])('unsafe regular expression or input %# rejected', async (expression, errorKey) => {
     await expect(new JavascriptExpressionEvaluator().evaluate(expression)).rejects.toMatchObject({ key: errorKey })
   })
@@ -150,6 +164,27 @@ describe('JavascriptExpressionEvaluator Object and Function access', () => {
     `getDescriptor().value('return 1')`,
   ])('%s rejected', async (expression) => {
     await expect(evaluator.evaluate(expression)).rejects.toThrow()
+  })
+})
+
+describe('JavascriptExpressionEvaluator unknown identifiers and functions', () => {
+  test.each(['constructor', 'toString', 'hasOwnProperty'])('identifier %s not found', async (expression) => {
+    await expect(new JavascriptExpressionEvaluator().evaluate(expression)).rejects.toMatchObject({
+      key: 'expression.identifierNotFound',
+    })
+  })
+  test.each(['valueOf()', 'toString()', 'constructor()'])('function %s not found', async (expression) => {
+    await expect(new JavascriptExpressionEvaluator().evaluate(expression)).rejects.toMatchObject({
+      key: 'expression.undefinedFunction',
+    })
+  })
+})
+
+describe('JavascriptExpressionEvaluator Array global object', () => {
+  test.each([`Array(3)`, `Array(3).fill(0).length`])('%s rejected', async (expression) => {
+    await expect(new JavascriptExpressionEvaluator().evaluate(expression)).rejects.toMatchObject({
+      key: 'expression.undefinedFunction',
+    })
   })
 })
 

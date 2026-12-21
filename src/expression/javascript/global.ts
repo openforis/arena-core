@@ -2,7 +2,8 @@ import { ArenaDictionary } from '../../common'
 import { SystemError, SystemErrorKeys } from '../../error'
 
 const globalObjectsDictionary: ArenaDictionary<any> = {
-  Array,
+  // only some functions of Array: the constructor is not available
+  Array: { isArray: Array.isArray, of: Array.of },
   Boolean,
   Date,
   Math,
@@ -19,7 +20,7 @@ export const isForbiddenPropertyName = (name: string): boolean =>
 export const isForbiddenValue = (value: any): boolean => value === Object || value === Function
 
 export const getGlobalObjectProperty = (name: string, object: any): any => {
-  const globalObject = globalObjectsDictionary[name]
+  const globalObject = Object.hasOwn(globalObjectsDictionary, name) ? globalObjectsDictionary[name] : undefined
   if (globalObject) {
     return globalObject
   }

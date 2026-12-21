@@ -24,7 +24,11 @@ import { Records } from '../records'
 import { RecordValidations } from '../recordValidations'
 import { AttributeKeyValidator, createEntityKeysCache, EntityKeysCache } from './attributeKeyValidator'
 import { AttributeTypeValidator } from './attributeTypeValidator'
-import { AttributeUniqueValidator } from './attributeUniqueValidator'
+import {
+  AttributeUniqueValidator,
+  createUniqueAttributesCache,
+  UniqueAttributesCache,
+} from './attributeUniqueValidator'
 
 const expressionEvaluator = new RecordExpressionEvaluator()
 
@@ -165,30 +169,40 @@ const _validateNodeValidations =
       stopAtFirstFound: false,
     })
 
-    let validationResult = ValidationResultFactory.createInstance()
-
+    // Only one failed expression is reported: the first failed error if any, otherwise the first failed warning.
+    // A warning listed before an error must not hide the error.
+    let failedExpression: ArenaNodeDefExpression | undefined = undefined
     for (const { expression, value: valid } of applicableExpressionsEval) {
-      if (!valid) {
-        const messages = _getValidationMessagesWithDefault({
-          survey,
-          expression,
-          defaultMessage: expression.expression,
-        })
-
-        validationResult = ValidationResultFactory.createInstance({
-          valid: false,
-          key: 'record.attribute.customValidation',
-          severity: expression.severity,
-          messages,
-        })
-        break
+      if (valid) continue
+      const isError = expression.severity !== ValidationSeverity.warning // no severity means error
+      if (isError) {
+        failedExpression = expression
+        break // an error wins over any warning: stop here
       }
+      // failed warning: keep the first one, but go on looking for a failed error
+      failedExpression ??= expression
     }
+    if (!failedExpression) return ValidationResultFactory.createInstance()
 
-    return validationResult
+    const messages = _getValidationMessagesWithDefault({
+      survey,
+      expression: failedExpression,
+      defaultMessage: failedExpression.expression,
+    })
+    return ValidationResultFactory.createInstance({
+      valid: false,
+      key: 'record.attribute.customValidation',
+      severity: failedExpression.severity,
+      messages,
+    })
   }
 
-const validateAttribute = async (params: ArenaAttributeValidatorParams & { entityKeysCache?: EntityKeysCache }) => {
+const validateAttribute = async (
+  params: ArenaAttributeValidatorParams & {
+    entityKeysCache?: EntityKeysCache
+    uniqueAttributesCache?: UniqueAttributesCache
+  }
+) => {
   const { survey, record, attribute } = params
   if (Records.isNodeApplicable(attribute)(record)) {
     const nodeDef = Surveys.getNodeDefByUuid({ survey, uuid: attribute.nodeDefUuid })
@@ -348,15 +362,21 @@ const validateSelfAndDependentSortedAttributes = async (
 ): Promise<ArenaValidationFields> => {
   const nodesToValidate: ArenaRecordNode[] = findSortedNodesToValidate(params)
   const validationsByNodeUuid: ArenaValidationFields = {}
-  // the record doesn't change during the validation: entity keys can be cached
+  // the record doesn't change during the validation: entity keys and unique attribute values can be cached
   const entityKeysCache = createEntityKeysCache()
+  const uniqueAttributesCache = createUniqueAttributesCache()
 
   for (const nodeToValidate of nodesToValidate) {
     const nodeUuid = nodeToValidate.uuid
     // Validate only attributes not deleted and not validated already
     if (!nodeToValidate.deleted && !validationsByNodeUuid[nodeUuid]) {
       // sequential: avoid concurrent item/taxon lookups on large node sets
-      const attributeValidatorParams = { ...params, attribute: nodeToValidate, entityKeysCache }
+      const attributeValidatorParams = {
+        ...params,
+        attribute: nodeToValidate,
+        entityKeysCache,
+        uniqueAttributesCache,
+      }
       validationsByNodeUuid[nodeUuid] = await validateAttribute(attributeValidatorParams) // NOSONAR
     }
   }

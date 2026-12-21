@@ -64,8 +64,9 @@ export class CallEvaluator<C extends ArenaExpressionContext> extends ExpressionN
     const { arguments: exprArgs } = expressionNode
 
     // evaluate the callee object only once: evaluating it again to find the function would take exponential time
-    // with chained calls (e.g. text.trim().toUpperCase().toLowerCase())
-    const fnObject = await this.evaluator.evaluateNode(callee.object, this.context)
+    // with chained calls (e.g. text.trim().toUpperCase().toLowerCase());
+    // the method must run on the node value, even when the call is part of a member chain (e.g. text.split('-').length)
+    const fnObject = await this.evaluator.evaluateNode(callee.object, { ...this.context, evaluateToNode: false })
     if (fnObject === null || fnObject === undefined) return null
 
     // find the function (e.g. Math.round or text.toUpperCase) among the properties of the already evaluated object
@@ -95,14 +96,13 @@ export class CallEvaluator<C extends ArenaExpressionContext> extends ExpressionN
 
     const { name: fnName } = callee
 
-    const functionInfo = this.evaluator.functions[fnName]
-    if (functionInfo) {
+    if (Object.hasOwn(this.evaluator.functions, fnName)) {
       // The function is among the custom functions.
       return this.evaluateCustomIdentifier(expressionNode, fnName)
     }
     // identifier is a global object
     const globalFn = getGlobalObjectProperty(fnName, contextObject)
-    if (globalFn !== null) {
+    if (typeof globalFn === 'function') {
       // global functions like String, Number, must be invoked passing node value as argument, not the node itself
       const contextArg = { ...this.context, evaluateToNode: false }
       const args = await Promise.all(exprArgs.map((arg) => this.evaluator.evaluateNode(arg, contextArg)))

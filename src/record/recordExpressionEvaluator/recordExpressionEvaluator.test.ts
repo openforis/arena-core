@@ -86,6 +86,35 @@ describe('RecordExpressionEvaluator', () => {
     expect(prevCycleValues).toEqual([prevCycleRemarks.value])
   })
 
+  test('prevCycleValue / prevCycleValues of code and taxon attributes evaluate to their codes', async () => {
+    const currentRecord = createTestRecord({ user, survey })
+    currentRecord.cycle = '1'
+    const prevCycleRecord = createTestRecord({ user, survey })
+    prevCycleRecord.cycle = '0'
+
+    const evaluator = new RecordExpressionEvaluator()
+    const evaluate = (expression: string, path: string) => {
+      const nodeCurrent = TestUtils.getNodeByPath({ survey, record: currentRecord, path })
+      const nodeContext = Records.getParent(nodeCurrent)(currentRecord)
+      if (!nodeContext) throw new Error(`Cannot find context node: ${path}`)
+      const context: ArenaRecordExpressionContext = {
+        user,
+        survey,
+        record: currentRecord,
+        prevCycleRecord,
+        nodeContext,
+        nodeCurrent,
+        object: nodeContext,
+      }
+      return evaluator.evaluate(expression, context)
+    }
+
+    expect(await evaluate('prevCycleValue(cluster_region)', 'cluster.cluster_region')).toBe('2')
+    expect(await evaluate('prevCycleValues(cluster_region)', 'cluster.cluster_region')).toEqual(['2'])
+    expect(await evaluate('prevCycleValue(cluster_region) == cluster_region', 'cluster.cluster_region')).toBe(true)
+    expect(await evaluate('prevCycleValue(tree_species)', 'cluster.plot[0].tree[0].tree_species')).toBe('AFZ/QUA')
+  })
+
   test('numberToWords(value) uses the language passed in the expression context', async () => {
     const nodeCurrent = TestUtils.getNodeByPath({ survey, record, path: 'cluster.remarks' })
     const nodeContext = Records.getParent(nodeCurrent)(record)
@@ -369,6 +398,10 @@ describe('RecordExpressionEvaluator', () => {
     { expression: 'count(plot)', result: 3 },
     { expression: 'count(plot[plot_id == 1])', result: 1 },
     { expression: 'count(plot, plot)', error: new SystemError('expression.functionHasTooManyArguments') },
+    // count, sum and unique of a single (non-multiple) attribute
+    { expression: 'count(cluster_id)', result: 1 },
+    { expression: 'sum(cluster_distance)', result: 18 },
+    { expression: 'unique(cluster_distance)', result: [18] },
     // sum
     {
       expression: 'sum(plot.tree.tree_height)',
@@ -473,6 +506,11 @@ describe('RecordExpressionEvaluator', () => {
     { expression: 'gps_model.toLowerCase()', result: 'abc-123-xyz' },
     { expression: 'gps_model.substring(4,7)', result: '123' },
     { expression: 'gps_model.length', result: 11 },
+    // method calls followed by member or index access
+    { expression: 'gps_model.split("-").length', result: 3 },
+    { expression: 'gps_model.split("-")[1]', result: '123' },
+    { expression: 'gps_model.toLowerCase().length', result: 11 },
+    { expression: 'cluster_id.toFixed(1).length', result: 4 },
     // native properties (array of attribute values)
     { expression: 'plot[0].plot_multiple_number.includes(10)', result: true },
     { expression: 'plot[0].plot_multiple_number.includes(30)', result: false },
