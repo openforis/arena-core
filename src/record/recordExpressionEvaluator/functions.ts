@@ -51,11 +51,8 @@ export const recordExpressionFunctions: ArenaExpressionFunctions<ArenaRecordExpr
     minArity: 1,
     maxArity: 1,
     evaluateArgsToNodes: true,
-    executor: (_context: ArenaRecordExpressionContext) => (nodeSet) => {
-      if (!nodeSet) return 0
-      if (Array.isArray(nodeSet)) return nodeSet.length
-      return 0
-    },
+    // a single node (non-multiple attribute) is counted as a node set with one item
+    executor: (_context: ArenaRecordExpressionContext) => (nodeSet) => Arrays.toArray(nodeSet).length,
   },
   first: {
     minArity: 1,
@@ -213,20 +210,16 @@ export const recordExpressionFunctions: ArenaExpressionFunctions<ArenaRecordExpr
     minArity: 1,
     maxArity: 1,
     evaluateArgsToNodes: false,
-    executor: (_context: ArenaRecordExpressionContext) => (nodeSet) => {
-      if (!nodeSet) return 0
-      if (Array.isArray(nodeSet)) return nodeSet.reduce((acc, value) => acc + (Number(value) || 0), 0)
-      return 0
-    },
+    executor: (_context: ArenaRecordExpressionContext) => (nodeSet) =>
+      Arrays.toArray(nodeSet).reduce((acc, value) => acc + (Number(value) || 0), 0),
   },
   unique: {
     minArity: 1,
     maxArity: 1,
     evaluateArgsToNodes: false,
-    executor: (_context: ArenaRecordExpressionContext) => (nodeSet) => {
-      if (!nodeSet || !Array.isArray(nodeSet)) return []
-      return [...new Set(nodeSet.filter((value) => value !== null && value !== undefined && value !== ''))]
-    },
+    executor: (_context: ArenaRecordExpressionContext) => (nodeSet) => [
+      ...new Set(Arrays.toArray(nodeSet).filter((value) => value !== null && value !== undefined && value !== '')),
+    ],
   },
   userIsRecordOwner: {
     minArity: 0,

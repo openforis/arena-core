@@ -398,6 +398,10 @@ describe('RecordExpressionEvaluator', () => {
     { expression: 'count(plot)', result: 3 },
     { expression: 'count(plot[plot_id == 1])', result: 1 },
     { expression: 'count(plot, plot)', error: new SystemError('expression.functionHasTooManyArguments') },
+    // count, sum and unique of a single (non-multiple) attribute
+    { expression: 'count(cluster_id)', result: 1 },
+    { expression: 'sum(cluster_distance)', result: 18 },
+    { expression: 'unique(cluster_distance)', result: [18] },
     // sum
     {
       expression: 'sum(plot.tree.tree_height)',
