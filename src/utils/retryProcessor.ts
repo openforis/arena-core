@@ -22,6 +22,8 @@ export class RetryProcessor<ProcessorResult> {
   // State properties
   private currentTrying: number = 0
   private running: boolean = false
+  // incremented by start() and stop(): results of the attempts of previous runs are ignored
+  private runId: number = 0
 
   constructor({ processor, onSuccess, onFail, maxTryings = 2, retryDelay = 0 }: RetryProcessorArgs<ProcessorResult>) {
     this.processor = processor
@@ -34,15 +36,23 @@ export class RetryProcessor<ProcessorResult> {
   protected reset() {
     this.currentTrying = 0
     this.running = false
+    this.runId += 1
   }
 
   protected processNext(): void {
+    const { runId } = this
     this.currentTrying += 1
 
+    // processor called inside an async function: a synchronous throw becomes a rejection
     // onSuccess runs outside the retried chain: if it throws, the processor must not run again
-    this.processor().then(
-      (result) => this.handleSuccess(result),
-      (error) => this.handleProcessorError(toError(error))
+    const runProcessor = async (): Promise<ProcessorResult> => this.processor()
+    runProcessor().then(
+      (result) => {
+        if (runId === this.runId) this.handleSuccess(result)
+      },
+      (error) => {
+        if (runId === this.runId) this.handleProcessorError(toError(error), runId)
+      }
     )
   }
 
@@ -54,9 +64,8 @@ export class RetryProcessor<ProcessorResult> {
     }
   }
 
-  private handleProcessorError(error: Error): void {
-    if (!this.running || this.currentTrying >= this.maxTryings) {
-      // stopped or max attempts reached
+  private handleProcessorError(error: Error, runId: number): void {
+    if (this.currentTrying >= this.maxTryings) {
       this.onFail(error)
       return
     }
@@ -66,9 +75,10 @@ export class RetryProcessor<ProcessorResult> {
       return
     }
     setTimeout(() => {
-      if (this.running) {
+      if (runId === this.runId) {
         this.processNext()
-      } else {
+      } else if (!this.running) {
+        // stopped while waiting for the retry: report the last error (not when started again)
         this.onFail(error)
       }
     }, delay)
@@ -78,6 +88,7 @@ export class RetryProcessor<ProcessorResult> {
   start(): void {
     this.currentTrying = 0
     this.running = true
+    this.runId += 1
     this.processNext()
   }
 
