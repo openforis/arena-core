@@ -2,7 +2,8 @@ import { ArenaDictionary } from '../../common'
 import { SystemError, SystemErrorKeys } from '../../error'
 
 const globalObjectsDictionary: ArenaDictionary<any> = {
-  Array,
+  // only some functions of Array: the constructor is not available
+  Array: { isArray: Array.isArray, of: Array.of },
   Boolean,
   Date,
   Math,
