@@ -68,7 +68,7 @@ const formatters: { [key in NodeDefType]?: (params: FormatParams) => unknown } =
   },
   [NodeDefType.integer]: (params: FormatParams) => {
     const { value } = params
-    return Numbers.formatInteger(Number(value))
+    return Numbers.formatInteger(value as number)
   },
   [NodeDefType.taxon]: (params: FormatParams) => {
     const { survey, value, showLabel } = params

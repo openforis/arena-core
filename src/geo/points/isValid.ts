@@ -12,6 +12,8 @@ const INVALID_LAT_LONG_POINT: ArenaPoint = PointFactory.createInstance({ x: 0, y
 export const isValid = (point: ArenaPoint, srsIndex: ArenaSRSIndex = DEFAULT_SRS_INDEX): boolean => {
   if (!point || !isFilled(point)) return false
 
+  if (!Number.isFinite(Numbers.toNumber(point.x)) || !Number.isFinite(Numbers.toNumber(point.y))) return false
+
   if (!getSrs({ code: point.srs, srsIndex })) return false
 
   const pointLatLong = toLatLong(point, srsIndex)
