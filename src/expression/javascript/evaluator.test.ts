@@ -133,6 +133,10 @@ describe('JavascriptExpressionEvaluator regular expressions safety', () => {
     ['/^(a+){1,1000}$/.test("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!")', 'expression.unsafeRegularExpression'],
     [`'${'a'.repeat(1001)}'.match('b')`, 'expression.regularExpressionInputTooLong'],
     [`'${'a'.repeat(1001)}'.search('b')`, 'expression.regularExpressionInputTooLong'],
+    // methods called through call, apply or bind
+    [`'a!'.match.call(null, '(a+)+$')`, 'expression.identifierNotFound'],
+    [`/a/.test.call(null, '${'x'.repeat(1001)}')`, 'expression.identifierNotFound'],
+    [`/a/.test.apply(null, ['${'x'.repeat(1001)}'])`, 'expression.identifierNotFound'],
   ])('unsafe regular expression or input %# rejected', async (expression, errorKey) => {
     await expect(new JavascriptExpressionEvaluator().evaluate(expression)).rejects.toMatchObject({ key: errorKey })
   })
