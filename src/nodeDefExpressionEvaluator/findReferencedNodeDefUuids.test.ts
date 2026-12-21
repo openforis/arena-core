@@ -28,6 +28,11 @@ describe('NodeDefExpressionEvaluator.findReferencedNodeDefUuids', () => {
     expect(await findReferencedNames('cluster_id + plot_id')).toEqual(['cluster_id', 'plot_id'])
   })
 
+  test('logical operators: node defs referenced in the right operand are found too', async () => {
+    expect(await findReferencedNames('false && plot_id > 0')).toEqual(['plot_id'])
+    expect(await findReferencedNames('cluster_id || plot_id')).toEqual(['cluster_id', 'plot_id'])
+  })
+
   test('evaluation error: the node defs referenced before the error are kept', async () => {
     expect(await findReferencedNames('cluster_id + not_existing_attribute')).toEqual(['cluster_id'])
   })
