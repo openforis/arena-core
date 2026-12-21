@@ -102,7 +102,7 @@ export class CallEvaluator<C extends ArenaExpressionContext> extends ExpressionN
     }
     // identifier is a global object
     const globalFn = getGlobalObjectProperty(fnName, contextObject)
-    if (globalFn !== null) {
+    if (typeof globalFn === 'function') {
       // global functions like String, Number, must be invoked passing node value as argument, not the node itself
       const contextArg = { ...this.context, evaluateToNode: false }
       const args = await Promise.all(exprArgs.map((arg) => this.evaluator.evaluateNode(arg, contextArg)))
