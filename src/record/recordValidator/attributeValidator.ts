@@ -165,12 +165,19 @@ const _validateNodeValidations =
       stopAtFirstFound: false,
     })
 
-    const failedExpressions = applicableExpressionsEval
-      .filter(({ value: valid }) => !valid)
-      .map(({ expression }) => expression)
-    // report an error (severity not set = error) even when a warning validation fails first
-    const failedExpression =
-      failedExpressions.find((expression) => expression.severity !== ValidationSeverity.warning) ?? failedExpressions[0]
+    // Only one failed expression is reported: the first failed error if any, otherwise the first failed warning.
+    // A warning listed before an error must not hide the error.
+    let failedExpression: ArenaNodeDefExpression | undefined = undefined
+    for (const { expression, value: valid } of applicableExpressionsEval) {
+      if (valid) continue
+      const isError = expression.severity !== ValidationSeverity.warning // no severity means error
+      if (isError) {
+        failedExpression = expression
+        break // an error wins over any warning: stop here
+      }
+      // failed warning: keep the first one, but go on looking for a failed error
+      failedExpression ??= expression
+    }
     if (!failedExpression) return ValidationResultFactory.createInstance()
 
     const messages = _getValidationMessagesWithDefault({
