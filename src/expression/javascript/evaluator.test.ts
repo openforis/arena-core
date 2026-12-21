@@ -60,6 +60,8 @@ const queries: Query[] = [
   { expression: `Array.of(1,2,3).length`, result: 3 },
   // native functions of falsy values
   { expression: 'Math.round(0.1).toFixed(1)', result: '0.0' },
+  { expression: '(12 / 7).toFixed(2)', result: '1.71' },
+  { expression: `('abc').length`, result: 3 },
   { expression: `''.concat('a')`, result: 'a' },
   { expression: `Array.of(1,2,3).includes(2)`, result: true },
   { expression: `Array.of('a','b','c').includes('a')`, result: true },
