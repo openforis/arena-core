@@ -123,7 +123,10 @@ const createMissingApplicableMultipleEntities = async ({
   }
 }
 
-const updateNodePointerApplicability = async ({
+/**
+ * Evaluates the applicability of the node pointer and, if changed, updates the descendants (and the enumerated entities).
+ */
+export const updateNodePointerApplicability = async ({
   params,
   updateResult,
   nodePointer,

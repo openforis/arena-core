@@ -10,7 +10,7 @@ import { RecordNodesUpdater, RecordUpdateResult } from './recordNodesUpdater'
 import { ArenaRecordNodeCreateParams, ArenaRecordNodesUpdateParams } from './recordNodesUpdater/recordNodesCreator'
 import { Records } from './records'
 import { RecordValidator } from './recordValidator'
-import { updateUserDependents } from './recordUserDependentsUpdater'
+import { updateUserDependentStates } from './recordUserDependentsUpdater'
 
 const validationDependencyTypes = [
   SurveyDependencyType.validations,
@@ -66,35 +66,17 @@ const _updateAppInfo = (
   return { record: recordUpdated, appInfoDependentNodes }
 }
 
-const _onRecordNodesCreateOrUpdate = async (
-  paramsIn: ArenaRecordNodesUpdateParams & {
-    nodes: ArenaRecordNodesMap
+/**
+ * Validates the nodes updated (and their dependents) and merges their validation into the record validation.
+ */
+const _validateUpdatedNodes = async (
+  params: ArenaRecordNodesUpdateParams & {
+    updateResult: RecordUpdateResult
     additionalNodesToValidate?: ArenaRecordNodesMap
   }
-): Promise<RecordUpdateResult> => {
-  const { record: recordWithAppInfo, appInfoDependentNodes } = _updateAppInfo(paramsIn)
-  const params = {
-    ...paramsIn,
-    // the same date modified is used for all the nodes modified in this update
-    dateModified: paramsIn.dateModified ?? Dates.nowFormattedForStorage(),
-    record: recordWithAppInfo,
-  }
-
-  const {
-    user,
-    survey,
-    categoryItemProvider,
-    taxonProvider,
-    areaOfInterestProvider,
-    timezoneOffset,
-    additionalNodesToValidate,
-    dateModified,
-  } = params
-
-  const updateResult = await RecordNodesUpdater.updateNodesDependents({
-    ...params,
-    nodesToEvaluate: appInfoDependentNodes,
-  })
+): Promise<void> => {
+  const { user, survey, categoryItemProvider, taxonProvider, areaOfInterestProvider, timezoneOffset, updateResult } =
+    params
   const { record: updatedRecord, dateModifiedOnlyNodeUuids } = updateResult
   // nodes updated only in their date modified (ancestors of the modified nodes) are not validated again
   const updatedNodes: ArenaRecordNodesMap = {}
@@ -115,7 +97,7 @@ const _onRecordNodesCreateOrUpdate = async (
     nodePointers: dependentValidationNodePointers,
   })
 
-  const nodesToValidate = { ...updatedNodes, ...dependentValidationNodes, ...additionalNodesToValidate }
+  const nodesToValidate = { ...updatedNodes, ...dependentValidationNodes, ...params.additionalNodesToValidate }
 
   const validationUpdatedNodes = await RecordValidator.validateNodes({
     user,
@@ -130,9 +112,31 @@ const _onRecordNodesCreateOrUpdate = async (
 
   const validation = Validations.mergeValidations(validationUpdatedNodes)(Validations.getValidation(updatedRecord))
   updatedRecord.validation = validation
-  updatedRecord.dateModified = dateModified
-
   updateResult.validation = validation
+}
+
+const _onRecordNodesCreateOrUpdate = async (
+  paramsIn: ArenaRecordNodesUpdateParams & {
+    nodes: ArenaRecordNodesMap
+    additionalNodesToValidate?: ArenaRecordNodesMap
+  }
+): Promise<RecordUpdateResult> => {
+  const { record: recordWithAppInfo, appInfoDependentNodes } = _updateAppInfo(paramsIn)
+  const params = {
+    ...paramsIn,
+    // the same date modified is used for all the nodes modified in this update
+    dateModified: paramsIn.dateModified ?? Dates.nowFormattedForStorage(),
+    record: recordWithAppInfo,
+  }
+
+  const { additionalNodesToValidate, dateModified } = params
+
+  const updateResult = await RecordNodesUpdater.updateNodesDependents({
+    ...params,
+    nodesToEvaluate: appInfoDependentNodes,
+  })
+  await _validateUpdatedNodes({ ...params, updateResult, additionalNodesToValidate })
+  updateResult.record.dateModified = dateModified
 
   return updateResult
 }
@@ -281,6 +285,27 @@ const updateAppInfoDependents = async (params: ArenaRecordNodesUpdateParams): Pr
     return new RecordUpdateResult({ record })
   }
   return _onRecordNodesCreateOrUpdate({ ...withDateModified(params), nodes: {} })
+}
+
+/**
+ * Evaluates again, for the given user, the applicability, visibility, editability, required flags and default values
+ * of the nodes whose expressions use the user dependent functions (userEmail, userIsRecordOwner, userName, userProp),
+ * then updates their dependents and validation.
+ * The record stores the state computed for the user who last edited it: to be called when the record is opened by a
+ * (possibly different) user.
+ */
+const updateUserDependents = async (paramsIn: ArenaRecordNodesUpdateParams): Promise<ArenaRecord> => {
+  const params = withDateModified(paramsIn)
+  const { record, nodes: nodesToEvaluate } = await updateUserDependentStates(params)
+  if (Object.keys(nodesToEvaluate).length === 0) return record
+
+  // nodes evaluated, not modified: the record is not marked as modified unless dependent values change
+  const updateResult = await RecordNodesUpdater.updateNodesDependents({ ...params, record, nodes: {}, nodesToEvaluate })
+  // nothing changed (the record would have been copied): the record passed must not be modified
+  if (!params.sideEffect && updateResult.record === paramsIn.record) return paramsIn.record
+
+  await _validateUpdatedNodes({ ...params, updateResult })
+  return updateResult.record
 }
 
 export const RecordUpdater = {
