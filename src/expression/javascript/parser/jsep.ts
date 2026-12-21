@@ -25,10 +25,11 @@ const sequenceExpressionPlugin = {
         if (context.code === CLOSE_PARENTHESIS_CODE) {
           context.index += 1
           if (nodes.length > 0) {
-            env.node = {
+            // gobble member access and calls following the parenthesis (e.g. (a / b).toFixed(2))
+            env.node = context.gobbleTokenProperty({
               type: SEQUENCE_EXPRESSION,
               expression: nodes[0],
-            }
+            })
           }
         } else {
           context.throwError('Unclosed (')
