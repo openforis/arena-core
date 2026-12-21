@@ -296,6 +296,27 @@ describe('FlatDataExportModel', () => {
     })
   })
 
+  describe('ancestor attributes', () => {
+    test('does not duplicate multiple attribute context columns', async () => {
+      const survey = await createTestSurvey(
+        entityDef(
+          'cluster',
+          integerDef('cluster_id').key(),
+          entityDef('tree', integerDef('tree_id').key(), textDef('notes').multiple()).multiple()
+        )
+      )
+      const nodeDefContext = Surveys.getNodeDefByName({ survey, name: 'notes' })
+      const model = new FlatDataExportModel({
+        survey,
+        cycle: defaultCycle,
+        nodeDefContext,
+        options: { includeAncestorAttributes: true, includeMultipleAttributes: true },
+      })
+
+      expect(model.headers).toEqual(['cluster_id', 'tree_id', 'notes'])
+    })
+  })
+
   describe('static properties and methods', () => {
     test('exports columnDataType enum', () => {
       expect(FlatDataExportModel.columnDataType).toBeDefined()
