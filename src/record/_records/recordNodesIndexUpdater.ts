@@ -141,11 +141,6 @@ const addNodes =
     return draft.index
   }
 
-const addNode =
-  (node: ArenaRecordNode) =>
-  (index: RecordNodesIndex): RecordNodesIndex =>
-    addNodes({ [node.uuid]: node })(index)
-
 const initializeIndex = (record: ArenaRecord): RecordNodesIndex =>
   addNodes(record.nodes ?? {}, { sideEffect: true, sortNodes: true })({})
 
@@ -203,7 +198,6 @@ const isNodeIndexUnchanged = (params: {
 }
 
 export const RecordNodesIndexUpdater = {
-  addNode,
   addNodes,
   copyIndex,
   initializeIndex,
