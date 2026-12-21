@@ -157,6 +157,14 @@ describe('JavascriptExpressionEvaluator Object and Function access', () => {
   })
 })
 
+describe('JavascriptExpressionEvaluator Array global object', () => {
+  test.each([`Array(3)`, `Array(3).fill(0).length`])('%s rejected', async (expression) => {
+    await expect(new JavascriptExpressionEvaluator().evaluate(expression)).rejects.toMatchObject({
+      key: 'expression.undefinedFunction',
+    })
+  })
+})
+
 describe('JavascriptExpressionEvaluator parsed expressions cache', () => {
   test('evaluates correctly the same expressions after many other expressions have been cached', async () => {
     const evaluator = new JavascriptExpressionEvaluator()
