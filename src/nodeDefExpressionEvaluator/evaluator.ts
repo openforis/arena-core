@@ -1,5 +1,6 @@
 import { ArenaUser } from '../auth'
 import { ExpressionNodeType, JavascriptExpressionEvaluator } from '../expression'
+import { NodeDefBinaryEvaluator } from './node/binary'
 import { NodeDefIdentifierEvaluator } from './node/identifier'
 import { NodeDefMemberEvaluator } from './node/member'
 import { NodeDefThisEvaluator } from './node/thisEvaluator'
@@ -22,6 +23,7 @@ export type ExpressionEvaluatorParams = {
 export class NodeDefExpressionEvaluator extends JavascriptExpressionEvaluator<NodeDefExpressionContext> {
   constructor() {
     super(nodeDefExpressionFunctions, {
+      [ExpressionNodeType.Binary]: NodeDefBinaryEvaluator,
       [ExpressionNodeType.Identifier]: NodeDefIdentifierEvaluator,
       [ExpressionNodeType.Member]: NodeDefMemberEvaluator,
       [ExpressionNodeType.This]: NodeDefThisEvaluator,
