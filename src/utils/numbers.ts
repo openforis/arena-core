@@ -17,7 +17,20 @@ BigNumber.config({
   },
 })
 
-const toNumber = (num: any): number => (Objects.isEmpty(num) ? Number.NaN : Number(num))
+// Number() reads hex, octal and binary notations too (e.g. '0x10' is 16)
+const nonDecimalNotationRegExp = /^0[box]/i
+
+/**
+ * Converts the given value to a number: NaN if it is empty, blank, a boolean or a string in non decimal notation.
+ */
+const toNumber = (num: any): number => {
+  if (Objects.isEmpty(num) || typeof num === 'boolean') return Number.NaN
+  if (typeof num === 'string') {
+    const trimmed = num.trim()
+    if (trimmed.length === 0 || nonDecimalNotationRegExp.test(trimmed)) return Number.NaN
+  }
+  return Number(num)
+}
 
 /**
  * Returns the absolute modulus of the specified value. The result will always be a positive number.
@@ -42,11 +55,11 @@ const isInteger = (value: any): boolean => {
 }
 
 /**
- * Formats the given value to the specified fixed decimal digits (null if the value is null, undefined or NaN).
+ * Formats the given value to the specified fixed decimal digits (null if the value is not a finite number).
  */
 const formatDecimal = (value: number | null | undefined, decimalDigits = Number.NaN): string | null => {
-  if (value === null || value === undefined || Number.isNaN(value)) return null
-  const num = new BigNumber(value)
+  if (!Number.isFinite(toNumber(value))) return null
+  const num = new BigNumber(value as number)
 
   if (decimalDigits > 0) {
     // round to fixed number of decimal digits
@@ -64,7 +77,7 @@ const formatDecimal = (value: number | null | undefined, decimalDigits = Number.
  * Formats the given value to a rounded integer.
  *
  * @param {number} value - The value to format.
- * @returns {string} - The formatted value or null if the value was null, undefined or NaN.
+ * @returns {string} - The formatted value or null if the value is not a finite number.
  */
 const formatInteger = (value: number | null | undefined): string | null => formatDecimal(value, 0)
 
