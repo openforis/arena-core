@@ -40,7 +40,7 @@ const insertMissingSingleNode = (params: {
   record: ArenaRecord
   parentNode: ArenaRecordNode
   sideEffect: boolean
-}): RecordUpdateResult | null => {
+}): ArenaRecordNode | null => {
   const { survey, nodeDef, record, parentNode, sideEffect } = params
   if (!NodeDefs.isSingle(nodeDef)) {
     // multiple node: don't insert it
@@ -59,9 +59,7 @@ const insertMissingSingleNode = (params: {
   if (nodeDef.type === NodeDefType.code) {
     node = fixCodeAttribute({ survey, nodeDef: nodeDef as ArenaNodeDefCode, record, node, sideEffect })
   }
-
-  const recordUpdated = Records.addNode(node, { sideEffect })(record)
-  return new RecordUpdateResult({ record: recordUpdated, nodes: { [node.uuid]: node } })
+  return node
 }
 
 const insertMissingSingleNodes = (params: {
@@ -78,18 +76,17 @@ const insertMissingSingleNodes = (params: {
       const parentDefUuid = nodeDef.parentUuid
       // node defs not in the record cycle have no nodes
       if (parentDefUuid && NodeDefs.isInCycle(cycle)(nodeDef)) {
+        // add the nodes inserted for this node def all at once (node defs are visited parents first)
+        const nodesInserted: ArenaRecordNodesMap = {}
         const parentNodes = Records.getNodesByDefUuid(parentDefUuid)(updateResult.record)
         for (const parentNode of parentNodes) {
-          const partialUpdateResult = insertMissingSingleNode({
-            survey,
-            nodeDef,
-            record: updateResult.record,
-            parentNode,
-            sideEffect,
-          })
-          if (partialUpdateResult) {
-            updateResult.merge(partialUpdateResult)
+          const node = insertMissingSingleNode({ survey, nodeDef, record: updateResult.record, parentNode, sideEffect })
+          if (node) {
+            nodesInserted[node.uuid] = node
           }
+        }
+        if (Objects.isNotEmpty(nodesInserted)) {
+          updateResult.addNodes(nodesInserted, { sideEffect })
         }
       }
     },
@@ -104,14 +101,16 @@ const deleteNodesByDefUuid = (params: { record: ArenaRecord; nodeDefUuid: string
   const recordUpdateOptions = { sideEffect }
 
   const nodesToDelete = Records.getNodesByDefUuid(nodeDefUuid)(updateResult.record)
+  // cleanup child applicability; add the updated parent nodes all at once
+  const parentNodesUpdated: ArenaRecordNodesMap = {}
   for (const nodeToDelete of nodesToDelete) {
-    // cleanup child applicability
     const parentNode = Records.getParent(nodeToDelete)(updateResult.record)
-    if (parentNode && !RecordNodes.isChildApplicable(parentNode, nodeDefUuid)) {
-      const parentNodeUpdated = RecordNodes.dissocChildApplicability(parentNode, nodeDefUuid)
-      const recordWithParentNodeUpdated = Records.addNode(parentNodeUpdated, recordUpdateOptions)(updateResult.record)
-      updateResult.merge(new RecordUpdateResult({ record: recordWithParentNodeUpdated }))
+    if (parentNode && !parentNodesUpdated[parentNode.uuid] && !RecordNodes.isChildApplicable(parentNode, nodeDefUuid)) {
+      parentNodesUpdated[parentNode.uuid] = RecordNodes.dissocChildApplicability(parentNode, nodeDefUuid)
     }
+  }
+  if (Objects.isNotEmpty(parentNodesUpdated)) {
+    updateResult.record = Records.addNodes(parentNodesUpdated, recordUpdateOptions)(updateResult.record)
   }
   const nodeUuidsToDelete = nodesToDelete.map((node) => node.uuid)
   const nodesDeleteUpdateResult = Records.removeNodes(nodeUuidsToDelete, recordUpdateOptions)(updateResult.record)
