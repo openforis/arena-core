@@ -228,6 +228,9 @@ const valueComparatorByNodeDefType: { [key in NodeDefType]?: (params: NodeValues
   [NodeDefType.boolean]: singlePropValueEqualComparator,
   [NodeDefType.code]: (params: NodeValuesCompareParams): boolean => {
     const { survey, record, value, valueSearch, strict } = params
+    const valueItemUuid = getValueItemUuid(value)
+    // same item (even if not in the survey ref data, so its code is not available)
+    if (valueItemUuid && valueItemUuid === getValueItemUuid(valueSearch)) return true
     if (!strict || !record) {
       // compare just codes (record not available, tricky to find the "correct" category item without knowing its parent item)
       const code = extractCategoryItemCodeFromValue({ survey, value })
@@ -300,7 +303,10 @@ const valueEqualityKeyByNodeDefType: {
   [NodeDefType.boolean]: ({ value }) => String(value),
   [NodeDefType.code]: ({ survey, value }) => {
     const code = extractCategoryItemCodeFromValue({ survey, value })
-    return code ? toPrimitiveToken(code) : undefined
+    if (code) return toPrimitiveToken(code)
+    // item not in the survey ref data (or without code): equal only to values with the same item uuid
+    const itemUuid = getValueItemUuid(value)
+    return typeof itemUuid === 'string' && itemUuid ? `itemUuid:${itemUuid}` : undefined
   },
   [NodeDefType.date]: dateTimeKeyExtractor(dateFormats),
   [NodeDefType.decimal]: ({ value }) => String(value),
