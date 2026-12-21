@@ -197,6 +197,16 @@ describe('Objects', () => {
     expect(Objects.isEqual(value, other)).toBe(expected)
   })
 
+  test('cloneDeep', () => {
+    const obj = { a: { b: { c: true } }, list: [{ x: 1 }] }
+    const copy = Objects.cloneDeep(obj)
+    expect(copy).toEqual(obj)
+    copy.a.b.c = false
+    copy.list[0].x = 2
+    expect(obj).toEqual({ a: { b: { c: true } }, list: [{ x: 1 }] })
+    expect(Array.isArray(copy.list)).toBeTruthy()
+  })
+
   test('isEmpty', () => {
     expect(Objects.isEmpty(null)).toBeTruthy()
     expect(Objects.isEmpty(undefined)).toBeTruthy()
