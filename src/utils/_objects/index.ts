@@ -1,6 +1,7 @@
 import { assoc } from './assoc'
 import { assocPath } from './assocPath'
 import { camelize } from './camelize'
+import { cloneDeep } from './cloneDeep'
 import { deepMerge } from './deepMerge'
 import { difference } from './difference'
 import { deleteEmptyProps } from './deleteEmptyProps'
@@ -23,6 +24,7 @@ export const Objects = {
   assoc,
   assocPath,
   camelize,
+  cloneDeep,
   deepMerge,
   deleteEmptyProps,
   difference,
