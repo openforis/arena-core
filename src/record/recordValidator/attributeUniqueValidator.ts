@@ -34,26 +34,23 @@ const _getSiblingAttributesIndex = (params: {
 }): SiblingAttributesIndex => {
   const { survey, record, grandParentEntity, parentEntityDefUuid, nodeDef, cache } = params
   const indexKey = `${grandParentEntity.uuid}_${nodeDef.uuid}`
-  let index = cache.get(indexKey)
-  if (!index) {
-    index = { attributesByEqualityKey: new Map(), attributesWithoutEqualityKey: [] }
-    for (const parentEntity of Records.getChildren(grandParentEntity, parentEntityDefUuid)(record)) {
-      for (const attribute of Records.getChildren(parentEntity, nodeDef.uuid)(record)) {
-        const equalityKey = getValueEqualityKey({ survey, nodeDef, value: attribute.value })
-        if (equalityKey === undefined) {
-          index.attributesWithoutEqualityKey.push(attribute)
-        } else {
-          const attributesWithSameKey = index.attributesByEqualityKey.get(equalityKey)
-          if (attributesWithSameKey) {
-            attributesWithSameKey.push(attribute)
-          } else {
-            index.attributesByEqualityKey.set(equalityKey, [attribute])
-          }
-        }
+  const cachedIndex = cache.get(indexKey)
+  if (cachedIndex) return cachedIndex
+
+  const index: SiblingAttributesIndex = { attributesByEqualityKey: new Map(), attributesWithoutEqualityKey: [] }
+  for (const parentEntity of Records.getChildren(grandParentEntity, parentEntityDefUuid)(record)) {
+    for (const attribute of Records.getChildren(parentEntity, nodeDef.uuid)(record)) {
+      const equalityKey = getValueEqualityKey({ survey, nodeDef, value: attribute.value })
+      if (equalityKey === undefined) {
+        index.attributesWithoutEqualityKey.push(attribute)
+        continue
       }
+      const attributesWithSameKey = index.attributesByEqualityKey.get(equalityKey) ?? []
+      attributesWithSameKey.push(attribute)
+      index.attributesByEqualityKey.set(equalityKey, attributesWithSameKey)
     }
-    cache.set(indexKey, index)
   }
+  cache.set(indexKey, index)
   return index
 }
 
