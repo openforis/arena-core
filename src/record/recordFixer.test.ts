@@ -1,4 +1,4 @@
-import { describe, test, expect } from '@jest/globals'
+import { describe, test, expect, jest } from '@jest/globals'
 
 import { ArenaSurvey, Surveys } from '../survey'
 
@@ -15,6 +15,7 @@ import { RecordFixer } from './recordFixer'
 import { Records } from './records'
 import { RecordUpdater } from './recordUpdater'
 import { RecordNodes } from '../node'
+import * as RecordUpdaterFunctions from './_records/recordUpdater'
 
 const user = createTestAdminUser()
 let survey: ArenaSurvey
@@ -181,5 +182,51 @@ describe('Record fixer', () => {
       (node) => node.nodeDefUuid === plotIdDef.uuid
     )
     expect(plotIdNodes).toHaveLength(0)
+  })
+
+  test('insertMissingSingleNodes: missing nodes of the same node def added to the record at once', async () => {
+    const surveyToFix = await new SurveyBuilder(
+      user,
+      entityDef(
+        'cluster',
+        integerDef('cluster_id').key(),
+        entityDef('plot', integerDef('plot_id').key(), integerDef('plot_attr')).multiple()
+      )
+    ).build()
+    const recordToFix = new RecordBuilder(
+      user,
+      surveyToFix,
+      entity(
+        'cluster',
+        attribute('cluster_id', 1),
+        entity('plot', attribute('plot_id', 1), attribute('plot_attr', 10)),
+        entity('plot', attribute('plot_id', 2), attribute('plot_attr', 20)),
+        entity('plot', attribute('plot_id', 3), attribute('plot_attr', 30))
+      )
+    ).build()
+    const plotAttrDef = Surveys.getNodeDefByName({ survey: surveyToFix, name: 'plot_attr' })
+    const plotAttrNodes = Records.getNodesByDefUuid(plotAttrDef.uuid)(recordToFix)
+    const { record: recordWithoutPlotAttrs } = Records.removeNodes(plotAttrNodes.map((node) => node.uuid))(recordToFix)
+
+    const addNodesSpy = jest.spyOn(RecordUpdaterFunctions, 'addNodes')
+    try {
+      const fixResult = RecordFixer.insertMissingSingleNodes({
+        survey: surveyToFix,
+        record: recordWithoutPlotAttrs,
+        sideEffect: false,
+      })
+
+      expect(addNodesSpy).toHaveBeenCalledTimes(1)
+      const plotAttrNodesInserted = Records.getNodesByDefUuid(plotAttrDef.uuid)(fixResult.record)
+      expect(plotAttrNodesInserted).toHaveLength(3)
+      expect(Object.keys(fixResult.nodes).sort()).toEqual(plotAttrNodesInserted.map((node) => node.uuid).sort())
+      for (const node of plotAttrNodesInserted) {
+        expect(
+          Records.getChildren(Records.getParent(node)(fixResult.record)!, plotAttrDef.uuid)(fixResult.record)
+        ).toEqual([node])
+      }
+    } finally {
+      addNodesSpy.mockRestore()
+    }
   })
 })

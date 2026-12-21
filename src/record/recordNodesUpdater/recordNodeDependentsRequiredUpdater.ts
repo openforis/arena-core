@@ -1,7 +1,8 @@
-import { ArenaRecordNode, RecordNodes } from '../../node'
+import { ArenaRecordNode, ArenaRecordNodesMap, RecordNodes } from '../../node'
 import { ArenaAnyNodeDef, NodeDefs } from '../../nodeDef'
 import { Surveys } from '../../survey'
 import { SurveyDependencyType } from '../../survey/survey'
+import { Objects } from '../../utils'
 import { getNodesByDefUuid } from '../_records/recordGetters'
 import { RecordExpressionEvaluator } from '../recordExpressionEvaluator'
 import { ArenaRecordExpressionEvaluationContext } from './recordExpressionEvaluationContext'
@@ -71,6 +72,8 @@ const updateNodeDefRequiredFlags = async (
   const { nodeDef, updateResult, sideEffect = false } = params
   const requiredIfDefined = NodeDefs.isRequiredIfDefined(nodeDef)
   const parentNodes = getNodesByDefUuid(nodeDef.parentUuid!)(updateResult.record)
+  // add the updated parent nodes all at once (each parent node is visited once)
+  const parentNodesUpdated: ArenaRecordNodesMap = {}
 
   for (const parentNode of parentNodes) {
     const nodeCtx = updateResult.getNodeByUuid(parentNode.uuid) ?? parentNode
@@ -80,8 +83,11 @@ const updateNodeDefRequiredFlags = async (
       requiredIfDefined && (await evaluateRequiredIf({ ...params, record: updateResult.record, nodeCtx, nodeDef })) // NOSONAR
     if (value !== valuePrev) {
       const nodeCtxUpdated = RecordNodes.assocChildRequired(nodeCtx, nodeDef.uuid, value, { sideEffect })
-      updateResult.addNode(nodeCtxUpdated, { sideEffect })
+      parentNodesUpdated[nodeCtxUpdated.uuid] = nodeCtxUpdated
     }
+  }
+  if (Objects.isNotEmpty(parentNodesUpdated)) {
+    updateResult.addNodes(parentNodesUpdated, { sideEffect })
   }
 }
 
