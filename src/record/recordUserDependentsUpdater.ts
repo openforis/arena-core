@@ -1,12 +1,11 @@
 import { findFunctionCallNames } from '../expression/javascript/parser/expressionNodesFinder'
-import { ArenaRecordNode, ArenaRecordNodesMap, RecordNodes } from '../node'
+import { ArenaRecordNode, ArenaRecordNodesMap, ArenaRecordNodeUpdateOptions, RecordNodes } from '../node'
 import { ArenaAnyNodeDef, ArenaNodeDefExpression, NodeDefs } from '../nodeDef'
 import { Surveys } from '../survey'
-import { ArenaRecord } from './record'
-import { RecordExpressionEvaluator } from './recordExpressionEvaluator'
-import { RecordNodesUpdater } from './recordNodesUpdater'
-import { getNodeCurrent } from './recordNodesUpdater/recordNodesDependentsUpdaterCommons'
+import { updateNodePointerApplicability } from './recordNodesUpdater/recordNodeDependentsApplicableUpdater'
+import { calculateBooleanValueNext } from './recordNodesUpdater/recordNodeDependentsBooleanUpdater'
 import { ArenaRecordNodesUpdateParams } from './recordNodesUpdater/recordNodesCreator'
+import { RecordUpdateResult } from './recordNodesUpdater/recordUpdateResult'
 import { Records } from './records'
 import { ArenaUuid } from '../common'
 
@@ -25,91 +24,121 @@ const usesUserDependentFunctions = (expressions: ArenaNodeDefExpression[]): bool
 
 type BooleanState = {
   getExpressions: (nodeDef: ArenaAnyNodeDef) => ArenaNodeDefExpression[]
-  assocValue: (parentNode: ArenaRecordNode, nodeDefUuid: ArenaUuid, value: boolean) => ArenaRecordNode
+  getValuePrev: (parentNode: ArenaRecordNode, nodeDefUuid: ArenaUuid) => boolean
+  assocValue: (
+    parentNode: ArenaRecordNode,
+    nodeDefUuid: ArenaUuid,
+    value: boolean,
+    options: ArenaRecordNodeUpdateOptions
+  ) => ArenaRecordNode
 }
 
 // functions (not references) because of circular imports: NodeDefs is not defined yet when this module is loaded
+// (applicability is updated by updateNodePointerApplicability: descendants and enumerated entities must be updated too)
 const booleanStates: BooleanState[] = [
   {
-    getExpressions: (nodeDef) => NodeDefs.getApplicable(nodeDef),
-    assocValue: (parentNode, nodeDefUuid, value) => RecordNodes.assocChildApplicability(parentNode, nodeDefUuid, value),
-  },
-  {
     getExpressions: (nodeDef) => NodeDefs.getVisibleIf(nodeDef),
-    assocValue: (parentNode, nodeDefUuid, value) => RecordNodes.assocChildVisible(parentNode, nodeDefUuid, value),
+    getValuePrev: (parentNode, nodeDefUuid) => RecordNodes.isChildVisible(parentNode, nodeDefUuid),
+    assocValue: (parentNode, nodeDefUuid, value, options) =>
+      RecordNodes.assocChildVisible(parentNode, nodeDefUuid, value, options),
   },
   {
     getExpressions: (nodeDef) => NodeDefs.getEditableIf(nodeDef),
-    assocValue: (parentNode, nodeDefUuid, value) => RecordNodes.assocChildEditable(parentNode, nodeDefUuid, value),
+    getValuePrev: (parentNode, nodeDefUuid) => RecordNodes.isChildEditable(parentNode, nodeDefUuid),
+    assocValue: (parentNode, nodeDefUuid, value, options) =>
+      RecordNodes.assocChildEditable(parentNode, nodeDefUuid, value, options),
+  },
+  {
+    getExpressions: (nodeDef) => NodeDefs.getRequiredIf(nodeDef),
+    getValuePrev: (parentNode, nodeDefUuid) => RecordNodes.isChildRequired(parentNode, nodeDefUuid),
+    assocValue: (parentNode, nodeDefUuid, value, options) =>
+      RecordNodes.assocChildRequired(parentNode, nodeDefUuid, value, options),
   },
 ]
 
-const expressionEvaluator = new RecordExpressionEvaluator()
-
-// Evaluates the expressions directly in every parent node and stores the result in its meta: the dependency graph
-// cannot be used, user dependent expressions may reference no node, and an existing entity used as seed of
-// RecordNodesUpdater.updateNodesDependents doesn't get its own applicability/visibility/editability evaluated again.
-const updateBooleanState = async (
-  params: ArenaRecordNodesUpdateParams & { nodeDef: ArenaAnyNodeDef; booleanState: BooleanState }
-): Promise<ArenaRecord> => {
-  const { survey, nodeDef, booleanState } = params
-  const expressions = booleanState.getExpressions(nodeDef)
-  if (!usesUserDependentFunctions(expressions)) return params.record
-
-  const parentDef = Surveys.getNodeDefParent({ survey, nodeDef })
-  if (!parentDef) return params.record
-
-  let record = params.record
-  for (const parentNode of Records.getNodesByDefUuid(parentDef.uuid)(record)) {
-    const exprEval = await expressionEvaluator.evalApplicableExpression({
-      ...params,
-      record,
-      nodeCtx: parentNode,
-      nodeCurrent: getNodeCurrent({ record, nodeCtx: parentNode, nodeDef }),
-      expressions,
-    })
-    const value = Boolean(exprEval?.value)
-    record = Records.addNode(booleanState.assocValue(parentNode, nodeDef.uuid, value))(record)
-  }
-  return record
+type UpdateParams = ArenaRecordNodesUpdateParams & {
+  updateResult: RecordUpdateResult
+  nodeDef: ArenaAnyNodeDef
+  parentNodes: ArenaRecordNode[]
 }
 
-// default values evaluated more than once: updateNodesDependents evaluates them again for existing attributes too,
-// skipping the values entered by the user
-const updateDefaultValues = async (
-  params: ArenaRecordNodesUpdateParams & { nodeDefs: ArenaAnyNodeDef[] }
-): Promise<ArenaRecord> => {
-  const { record, nodeDefs } = params
-  const nodes: ArenaRecordNodesMap = {}
-  for (const nodeDef of nodeDefs) {
-    if (NodeDefs.isDefaultValueEvaluatedOneTime(nodeDef)) continue
-    if (!usesUserDependentFunctions(NodeDefs.getDefaultValues(nodeDef))) continue
-    for (const node of Records.getNodesByDefUuid(nodeDef.uuid)(record)) {
-      nodes[node.uuid] = node
+const updateApplicability = async (params: UpdateParams): Promise<void> => {
+  const { updateResult, nodeDef, parentNodes, sideEffect = false } = params
+  if (!usesUserDependentFunctions(NodeDefs.getApplicable(nodeDef))) return
+
+  for (const parentNode of parentNodes) {
+    const nodeCtx = updateResult.getNodeByUuid(parentNode.uuid) ?? parentNode
+    // sequential: each iteration updates the record
+    await updateNodePointerApplicability({
+      params: { ...params, record: updateResult.record, node: nodeCtx },
+      updateResult,
+      nodePointer: { nodeCtx, nodeDef },
+      recordUpdateOptions: { sideEffect },
+    }) // NOSONAR
+  }
+}
+
+const updateBooleanState = async (params: UpdateParams & { booleanState: BooleanState }): Promise<void> => {
+  const { updateResult, nodeDef, parentNodes, booleanState, sideEffect = false, dateModified } = params
+  const { getExpressions, getValuePrev, assocValue } = booleanState
+  if (!usesUserDependentFunctions(getExpressions(nodeDef))) return
+
+  // nodes added to the record all together: adding them one by one would copy the record nodes at every node
+  const nodesUpdated: ArenaRecordNodesMap = {}
+  for (const parentNode of parentNodes) {
+    const nodeCtx = updateResult.getNodeByUuid(parentNode.uuid) ?? parentNode
+    const value = await calculateBooleanValueNext({
+      params: { ...params, node: nodeCtx },
+      updateResult,
+      nodePointer: { nodeCtx, nodeDef },
+      nodeCtx,
+      getExpressions: (nodePointer) => getExpressions(nodePointer.nodeDef),
+      getValuePrev,
+    }) // NOSONAR
+    if (value === undefined || value === getValuePrev(nodeCtx, nodeDef.uuid)) continue
+
+    nodesUpdated[nodeCtx.uuid] = assocValue(nodeCtx, nodeDef.uuid, value, { sideEffect, dateModified })
+    // children validated again (e.g. required)
+    for (const child of Records.getChildren(nodeCtx, nodeDef.uuid)(updateResult.record)) {
+      updateResult.nodes[child.uuid] ??= child
     }
   }
-  if (Object.keys(nodes).length === 0) return record
-
-  const { record: recordUpdated } = await RecordNodesUpdater.updateNodesDependents({ ...params, nodes })
-  return recordUpdated
+  if (Object.keys(nodesUpdated).length > 0) {
+    updateResult.addNodes(nodesUpdated, { sideEffect })
+  }
 }
 
 /**
- * Evaluates again, for the given user, the applicability, visibility, editability and default values of the nodes
- * whose expressions use the user dependent functions (userEmail, userIsRecordOwner, userName, userProp).
- * The record stores the state computed for the user who last edited it: to be called when the record is opened by a
- * (possibly different) user.
+ * Evaluates again, for the given user, the applicability, visibility, editability and required flags
+ * whose expressions use the user dependent functions (userEmail, userIsRecordOwner, userName, userProp),
+ * storing them in the parent nodes meta. The returned nodes (nodes updated, their descendants and the attributes
+ * with user dependent default values) must be evaluated with RecordNodesUpdater.updateNodesDependents and validated.
  */
-export const updateUserDependents = async (params: ArenaRecordNodesUpdateParams): Promise<ArenaRecord> => {
+export const updateUserDependentStates = async (params: ArenaRecordNodesUpdateParams): Promise<RecordUpdateResult> => {
   const { survey } = params
-  let record = params.record
-  const nodeDefs = Surveys.getNodeDefsArray(survey)
+  const updateResult = new RecordUpdateResult({ record: params.record })
 
-  for (const booleanState of booleanStates) {
-    for (const nodeDef of nodeDefs) {
-      record = await updateBooleanState({ ...params, record, nodeDef, booleanState })
+  // Evaluates the expressions directly in every parent node: the dependency graph cannot be used, user dependent
+  // expressions may reference no node, and an existing entity used as seed of RecordNodesUpdater.updateNodesDependents
+  // doesn't get its own applicability/visibility/editability evaluated again.
+  for (const nodeDef of Surveys.getNodeDefsArray(survey)) {
+    const parentDef = Surveys.getNodeDefParent({ survey, nodeDef })
+    if (!parentDef) continue
+    const parentNodes = Records.getNodesByDefUuid(parentDef.uuid)(updateResult.record)
+    const updateParams = { ...params, updateResult, nodeDef, parentNodes }
+    await updateApplicability(updateParams) // NOSONAR
+    for (const booleanState of booleanStates) {
+      await updateBooleanState({ ...updateParams, booleanState }) // NOSONAR
+    }
+    // default values evaluated again by updateNodesDependents (values entered by the user are skipped)
+    if (
+      !NodeDefs.isDefaultValueEvaluatedOneTime(nodeDef) &&
+      usesUserDependentFunctions(NodeDefs.getDefaultValues(nodeDef))
+    ) {
+      for (const node of Records.getNodesByDefUuid(nodeDef.uuid)(updateResult.record)) {
+        updateResult.nodes[node.uuid] ??= node
+      }
     }
   }
-  // last: default values are applied only to applicable nodes
-  return updateDefaultValues({ ...params, record, nodeDefs })
+  return updateResult
 }
