@@ -43,9 +43,10 @@ export class RetryProcessor<ProcessorResult> {
     const { runId } = this
     this.currentTrying += 1
 
-    // processor called inside a promise: a synchronous throw becomes a rejection
+    // processor called inside an async function: a synchronous throw becomes a rejection
     // onSuccess runs outside the retried chain: if it throws, the processor must not run again
-    new Promise<ProcessorResult>((resolve) => resolve(this.processor())).then(
+    const runProcessor = async (): Promise<ProcessorResult> => this.processor()
+    runProcessor().then(
       (result) => {
         if (runId === this.runId) this.handleSuccess(result)
       },
