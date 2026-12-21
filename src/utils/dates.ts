@@ -43,7 +43,15 @@ const formatUTC = (date: number | Date | undefined, format: string): string =>
 const formatForStorage = (date: DateType): string => new Date(date).toISOString()
 const formatForExpression = (date: DateType): string => format(new Date(date), DateFormats.datetimeDefault)
 
-const nowFormattedForStorage = (): string => formatForStorage(new Date())
+/**
+ * Formats the current date time as an ISO string (UTC, e.g. 2026-12-20T22:00:00.000Z).
+ * @param timezoneOffset - Time zone offset in minutes (as returned by Date.getTimezoneOffset): if specified, the
+ * date time is formatted in that time zone, with its offset (e.g. 2026-12-21T08:00:00.000+10:00 for -600).
+ */
+const nowFormattedForStorage = (timezoneOffset?: number): string =>
+  timezoneOffset
+    ? dayjs().utcOffset(-timezoneOffset).format('YYYY-MM-DD[T]HH:mm:ss.SSSZ')
+    : formatForStorage(new Date())
 const nowFormattedForExpression = (): string => formatForExpression(Date.now())
 
 // ISO date or date time: YYYY-MM-DD[THH:mm[:ss[.SSS]]][Z|±HH:mm]
