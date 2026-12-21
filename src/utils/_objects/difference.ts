@@ -6,6 +6,6 @@ import { isEqual } from './isEqual'
 export const difference = (object: any, otherObject: any): Record<any, any> =>
   Object.fromEntries(
     Object.entries(otherObject ?? {}).filter(
-      ([key, value]) => !(object && Object.prototype.hasOwnProperty.call(object, key) && isEqual(object[key], value))
+      ([key, value]) => !(object && Object.hasOwn(object, key) && isEqual(object[key], value))
     )
   )
