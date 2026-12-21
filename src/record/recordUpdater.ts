@@ -75,7 +75,8 @@ const _validateUpdatedNodes = async (
     additionalNodesToValidate?: ArenaRecordNodesMap
   }
 ): Promise<void> => {
-  const { user, survey, categoryItemProvider, taxonProvider, areaOfInterestProvider, updateResult } = params
+  const { user, survey, categoryItemProvider, taxonProvider, areaOfInterestProvider, timezoneOffset, updateResult } =
+    params
   const { record: updatedRecord, dateModifiedOnlyNodeUuids } = updateResult
   // nodes updated only in their date modified (ancestors of the modified nodes) are not validated again
   const updatedNodes: ArenaRecordNodesMap = {}
@@ -104,6 +105,7 @@ const _validateUpdatedNodes = async (
     categoryItemProvider,
     taxonProvider,
     areaOfInterestProvider,
+    timezoneOffset,
     record: updatedRecord,
     nodes: nodesToValidate,
   })
