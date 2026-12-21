@@ -134,4 +134,57 @@ describe('RetryProcessor', () => {
     expect(onSuccess).toHaveBeenCalledTimes(2)
     expect(onFail).not.toHaveBeenCalled()
   })
+  test('calls onFail when the processor throws synchronously on a delayed retry', async () => {
+    const syncError = new Error('sync failure')
+    const processor = jest
+      .fn<Processor>()
+      .mockRejectedValueOnce(new Error('first'))
+      .mockImplementationOnce(() => {
+        throw syncError
+      })
+    const { onSuccess, onFail } = createCallbacks()
+
+    new RetryProcessor({ processor, onSuccess, onFail, maxTryings: 2, retryDelay: 100 }).start()
+    await jest.runAllTimersAsync()
+
+    expect(processor).toHaveBeenCalledTimes(2)
+    expect(onSuccess).not.toHaveBeenCalled()
+    expect(onFail).toHaveBeenCalledTimes(1)
+    expect(onFail).toHaveBeenCalledWith(syncError)
+  })
+
+  test('ignores the result of the attempt in flight when stopped', async () => {
+    const processor = jest.fn<Processor>(() => new Promise((resolve) => setTimeout(() => resolve('ok'), 10)))
+    const { onSuccess, onFail } = createCallbacks()
+
+    const retryProcessor = new RetryProcessor({ processor, onSuccess, onFail })
+    retryProcessor.start()
+    retryProcessor.stop()
+    await jest.runAllTimersAsync()
+
+    expect(processor).toHaveBeenCalledTimes(1)
+    expect(onSuccess).not.toHaveBeenCalled()
+    expect(onFail).not.toHaveBeenCalled()
+  })
+
+  test('started again while an attempt is in flight: only the result of the new run is used', async () => {
+    let calls = 0
+    const processor = jest.fn<Processor>(() => {
+      calls += 1
+      const result = `result ${calls}`
+      return new Promise((resolve) => setTimeout(() => resolve(result), 10))
+    })
+    const { onSuccess, onFail } = createCallbacks()
+
+    const retryProcessor = new RetryProcessor({ processor, onSuccess, onFail })
+    retryProcessor.start()
+    retryProcessor.stop()
+    retryProcessor.start()
+    await jest.runAllTimersAsync()
+
+    expect(processor).toHaveBeenCalledTimes(2)
+    expect(onSuccess).toHaveBeenCalledTimes(1)
+    expect(onSuccess).toHaveBeenCalledWith('result 2')
+    expect(onFail).not.toHaveBeenCalled()
+  })
 })
