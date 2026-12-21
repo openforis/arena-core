@@ -49,10 +49,17 @@ const binaryOperators = {
 const isNumber = (value: any) => !Objects.isNil(value) && value.constructor === Number
 const isString = (value: any) => !Objects.isNil(value) && value.constructor === String
 
+// a false (not null) left operand of && or a true left operand of || decides the result: the right one is not needed
+const isResultDecidedByLeftOperand = (operator: string, leftResult: any): boolean =>
+  (operator === '&&' && !Objects.isNil(leftResult) && !leftResult) || (operator === '||' && !!leftResult)
+
 export class BinaryEvaluator<C extends ArenaExpressionContext> extends ExpressionNodeEvaluator<
   C,
   ArenaBinaryExpression
 > {
+  // when false, both operands of && and || are always evaluated (e.g. to find all the referenced node defs)
+  protected shortCircuit = true
+
   async evaluate(expressionNode: ArenaBinaryExpression): Promise<any> {
     const { left, right, operator } = expressionNode
 
@@ -62,6 +69,11 @@ export class BinaryEvaluator<C extends ArenaExpressionContext> extends Expressio
     }
 
     const leftResult = await this.evaluator.evaluateNode(left, this.context)
+
+    if (this.shortCircuit && isResultDecidedByLeftOperand(operator, leftResult)) {
+      return Boolean(leftResult) // false for &&, true for ||
+    }
+
     const rightResult = await this.evaluator.evaluateNode(right, this.context)
 
     // string operators
