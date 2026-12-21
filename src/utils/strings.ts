@@ -38,13 +38,8 @@ const appendIfMissing = (suffix: string) => (text: TextType) =>
 const prependIfMissing = (prefix: string) => (text: TextType) =>
   text?.startsWith(prefix) ? text : `${prefix}${text ?? ''}`
 
-const repeat = (text: string, times: number): string => {
-  const parts = []
-  for (let i = 0; i < times; i++) {
-    parts.push(text)
-  }
-  return parts.join('')
-}
+// times is rounded up and negative times give an empty string, as in the previous loop implementation
+const repeat = (text: string, times: number): string => text?.repeat(Math.max(0, Math.ceil(times))) ?? ''
 
 const _unquoteInternal = (text: TextType, quoteSymbol = "'"): string => {
   if (Objects.isEmpty(text)) return ''

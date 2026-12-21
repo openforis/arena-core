@@ -28,4 +28,11 @@ describe('Strings', () => {
     const result = Strings.unquoteDouble(value)
     expect(result).toEqual('test')
   })
+  test('repeat', () => {
+    expect(Strings.repeat('ab', 3)).toEqual('ababab')
+    expect(Strings.repeat('ab', 0)).toEqual('')
+    expect(Strings.repeat('ab', -1)).toEqual('')
+    expect(Strings.repeat('ab', 1.5)).toEqual('abab')
+    expect(Strings.repeat(null as unknown as string, 2)).toEqual('')
+  })
 })
