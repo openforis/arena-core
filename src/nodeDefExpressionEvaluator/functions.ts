@@ -327,7 +327,8 @@ export const nodeDefExpressionFunctions: ArenaExpressionFunctions<NodeDefExpress
     minArity: 0,
     maxArity: 0,
     evaluateToNode: false,
-    executor: () => () => Dates.nowFormattedForStorage(),
+    // in the time zone of the user, so it can be compared with the (local) values of date attributes
+    executor: (context: NodeDefExpressionContext) => () => Dates.nowFormattedForStorage(context.timezoneOffset),
   },
   numberToWords: {
     minArity: 1,
