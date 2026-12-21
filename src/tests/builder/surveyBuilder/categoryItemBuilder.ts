@@ -2,15 +2,12 @@ import { ArenaCategory, ArenaCategoryItem, CategoryItemFactory } from '../../../
 
 export class CategoryItemBuilder {
   private readonly code: string
-  private _label?: string
-  private extraProps: { [key: string]: any }
-  private childItemBuilders: CategoryItemBuilder[]
+  private _label = ''
+  private extraProps: { [key: string]: any } = {}
+  private childItemBuilders: CategoryItemBuilder[] = []
 
   constructor(code: string) {
     this.code = code
-    this._label = ''
-    this.extraProps = {}
-    this.childItemBuilders = []
   }
 
   label(label: string): this {

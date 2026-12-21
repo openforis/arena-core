@@ -11,15 +11,12 @@ import { CategoryItemBuilder } from './categoryItemBuilder'
 
 export class CategoryBuilder {
   private readonly name: string
-  private itemBuilders: CategoryItemBuilder[]
-  private levelNames: string[]
-  private _extraProps: ArenaExtraPropDefs
+  private itemBuilders: CategoryItemBuilder[] = []
+  private levelNames: string[] = []
+  private _extraProps: ArenaExtraPropDefs = {}
 
   constructor(name: string) {
     this.name = name
-    this.levelNames = []
-    this.itemBuilders = []
-    this._extraProps = {}
   }
 
   levels(...levelNames: string[]): this {
