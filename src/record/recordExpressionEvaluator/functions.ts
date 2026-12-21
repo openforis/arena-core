@@ -6,6 +6,7 @@ import { Surveys } from '../../survey'
 import { Arrays } from '../../utils'
 import { Records } from '../records'
 import { ArenaRecordExpressionContext } from './context'
+import { NodeValueExtractor } from './nodeValueExtractor'
 
 const extractPreviousCycleValues = ({
   node,
@@ -32,7 +33,10 @@ const extractPreviousCycleValues = ({
   if (!prevCycleEntity) {
     return null
   }
-  return Records.getChildren(prevCycleEntity, node.nodeDefUuid)(prevCycleRecord).map((prevNode) => prevNode.value)
+  const nodeDef = Surveys.getNodeDefByUuid({ survey, uuid: node.nodeDefUuid })
+  // same values as the identifiers of the current record nodes (e.g. the code of a code attribute)
+  const prevCycleNodes = Records.getChildren(prevCycleEntity, node.nodeDefUuid)(prevCycleRecord)
+  return prevCycleNodes.map((prevNode) => NodeValueExtractor.getNodeValue({ survey, node: prevNode, nodeDef }))
 }
 
 // a single node is expected: node sets (arrays) are not supported
