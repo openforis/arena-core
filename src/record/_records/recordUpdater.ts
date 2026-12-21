@@ -34,6 +34,41 @@ export const getRecordDraftWritableNodesIndex = (draft: ArenaRecord, index: Reco
   return RecordNodesIndexUpdater.copyIndex(index)
 }
 
+// nodes not already indexed with the same parent, node def and hierarchy code
+// (e.g. nodes with only an updated value don't need any index change)
+const _getNodesToIndex = (params: {
+  index: RecordNodesIndex
+  nodes: ArenaRecordNodesMap
+  recordNodes: ArenaRecordNodesMap
+}): ArenaRecordNodesMap => {
+  const { index, nodes, recordNodes } = params
+  const nodesToIndex: ArenaRecordNodesMap = {}
+  for (const [nodeUuid, node] of Object.entries(nodes)) {
+    const nodePrev = recordNodes[nodeUuid]
+    if (!RecordNodesIndexUpdater.isNodeIndexUnchanged({ index, node, nodePrev })) {
+      nodesToIndex[nodeUuid] = node
+    }
+  }
+  return nodesToIndex
+}
+
+const _addNodesToIndex = (params: {
+  record: ArenaRecord
+  index: RecordNodesIndex
+  nodesToIndex: ArenaRecordNodesMap
+  draft: boolean
+  sideEffect: boolean
+  sortNodes?: boolean
+}): RecordNodesIndex => {
+  const { record, index, nodesToIndex, draft, sideEffect, sortNodes } = params
+  if (Object.keys(nodesToIndex).length === 0) return index
+  // the index of a record draft is copied only the first time it is modified
+  const indexToUpdate = draft ? getRecordDraftWritableNodesIndex(record, index) : index
+  return RecordNodesIndexUpdater.addNodes(nodesToIndex, { sideEffect, sortNodes, allNodes: record.nodes })(
+    indexToUpdate
+  )
+}
+
 export const addNodes =
   (nodes: ArenaRecordNodesMap, options: ArenaRecordUpdateOptions = RecordUpdateOptionsDefaults) =>
   (record: ArenaRecord): ArenaRecord => {
@@ -46,18 +81,8 @@ export const addNodes =
     const recordNodes = RecordGetters.getNodes(recordUpdated)
     // index got before adding the new nodes (a missing index is built from the current record nodes)
     const index = updateNodesIndex ? RecordGetters.getNodesIndexOrBuild(recordUpdated) : {}
-
-    // index only the nodes not already indexed with the same parent, node def and hierarchy code
-    // (e.g. nodes with only an updated value don't need any index change)
-    const nodesToIndex: ArenaRecordNodesMap = {}
-    if (updateNodesIndex) {
-      for (const [nodeUuid, node] of Object.entries(nodes)) {
-        const nodePrev = recordNodes[nodeUuid]
-        if (!RecordNodesIndexUpdater.isNodeIndexUnchanged({ index, node, nodePrev })) {
-          nodesToIndex[nodeUuid] = node
-        }
-      }
-    }
+    // computed before adding the nodes: with sideEffect, recordNodes is modified in place
+    const nodesToIndex = updateNodesIndex ? _getNodesToIndex({ index, nodes, recordNodes }) : {}
 
     if (sideEffect) {
       recordUpdated.nodes = Object.assign(recordNodes, nodes)
@@ -66,12 +91,14 @@ export const addNodes =
     }
     if (updateNodesIndex) {
       // store the index even with no nodes to add: it could have just been built, avoid building it again
-      recordUpdated._nodesIndex =
-        Object.keys(nodesToIndex).length > 0
-          ? RecordNodesIndexUpdater.addNodes(nodesToIndex, { sideEffect, sortNodes, allNodes: recordUpdated.nodes })(
-              draft ? getRecordDraftWritableNodesIndex(recordUpdated, index) : index
-            )
-          : index
+      recordUpdated._nodesIndex = _addNodesToIndex({
+        record: recordUpdated,
+        index,
+        nodesToIndex,
+        draft,
+        sideEffect,
+        sortNodes,
+      })
     }
     return recordUpdated
   }
