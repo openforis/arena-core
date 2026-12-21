@@ -10,7 +10,7 @@ import { ArenaCategoryItemProvider } from '../../nodeDefExpressionEvaluator/cate
 import { ExtraPropDataType } from '../../extraProp'
 import { LanguageCode } from '../../language'
 import { Surveys } from '../../survey'
-import { Validations } from '../../validation'
+import { Validations, ValidationSeverity } from '../../validation'
 import { RecordValidations } from '../recordValidations'
 import { RecordValidator } from './index'
 
@@ -109,6 +109,38 @@ describe('Attribute validator - validation expressions', () => {
     }
     expect(await validateTrees(LanguageCode.fr)).toBe(true)
     expect(await validateTrees(LanguageCode.en)).toBe(false)
+  })
+
+  test('a failed error validation is reported even when a warning validation fails first', async () => {
+    const survey = await new SurveyBuilder(
+      user,
+      entityDef(
+        'plot',
+        integerDef('plot_id').key(),
+        integerDef('dbh').validationExpressions(
+          { uuid: 'w', expression: 'dbh < 10', severity: ValidationSeverity.warning },
+          { uuid: 'e', expression: 'dbh < 100', severity: ValidationSeverity.error }
+        )
+      )
+    ).build()
+
+    const record = new RecordBuilder(
+      user,
+      survey,
+      entity('plot', attribute('plot_id', 1), attribute('dbh', 500))
+    ).build()
+    const dbhNode = TestUtils.getNodeByPath({ survey, record, path: 'plot.dbh' })
+
+    const validation = await RecordValidator.validateNodes({
+      user,
+      survey,
+      record,
+      nodes: { [dbhNode.uuid]: dbhNode },
+    })
+    const dbhValidation = RecordValidations.getValidationNode({ nodeUuid: dbhNode.uuid })(validation)
+    const valueValidation = Validations.getFieldValidation('value')(dbhValidation)
+    expect(valueValidation.errors?.[0]?.messages?.en).toBe('dbh < 100')
+    expect(valueValidation.warnings ?? []).toHaveLength(0)
   })
 
   describe('custom validation messages', () => {
