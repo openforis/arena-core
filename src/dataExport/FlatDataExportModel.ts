@@ -163,7 +163,7 @@ export class FlatDataExportModel {
   cycle: string
   nodeDefContext: ArenaNodeDef<any>
   options: ArenaFlatDataExportOptions
-  columns: Column[]
+  columns: Column[] = []
 
   static readonly columnDataType: typeof FlatDataExportColumnDataType = FlatDataExportColumnDataType
   static readonly getExpandedCategoryItemColumnHeader: typeof getExpandedCategoryItemColumnHeader =
@@ -184,7 +184,6 @@ export class FlatDataExportModel {
     this.cycle = cycle
     this.nodeDefContext = nodeDefContext
     this.options = { ...FlatDataExportDefaultOptions, ...options }
-    this.columns = []
 
     this.init()
   }

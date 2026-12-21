@@ -6,12 +6,10 @@ const COMPACTION_MIN_HEAD_INDEX = 1024
  * FIFO queue with constant time enqueue and dequeue operations.
  */
 export class Queue<T = any> {
-  private _items: (T | undefined)[]
-  private _headIndex: number
+  private _items: (T | undefined)[] = []
+  private _headIndex = 0
 
   constructor(items: T[] = []) {
-    this._items = []
-    this._headIndex = 0
     this.enqueueItems(items)
   }
 

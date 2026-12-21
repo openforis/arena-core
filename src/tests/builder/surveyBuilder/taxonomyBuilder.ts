@@ -4,13 +4,11 @@ import { TaxonBuilder } from './taxonBuilder'
 
 export class TaxonomyBuilder {
   private readonly name: string
-  private taxonBuilders: TaxonBuilder[]
-  private _extraProps: ArenaExtraPropDefs
+  private taxonBuilders: TaxonBuilder[] = []
+  private _extraProps: ArenaExtraPropDefs = {}
 
   constructor(name: string) {
     this.name = name
-    this.taxonBuilders = []
-    this._extraProps = {}
   }
 
   taxa(...taxonBuilders: TaxonBuilder[]): this {

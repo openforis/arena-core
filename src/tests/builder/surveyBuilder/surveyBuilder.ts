@@ -10,20 +10,16 @@ import { TaxonomyBuilder } from './taxonomyBuilder'
 export class SurveyBuilder {
   private readonly user: ArenaUser
   private readonly name: string
-  private readonly label: string
-  private readonly lang: LanguageCode
+  private readonly label = 'DO NOT USE! Test'
+  private readonly lang = LanguageCode.en
   private readonly rootDefBuilder: NodeDefEntityBuilder
-  private categoryBuilders: CategoryBuilder[]
-  private taxonomyBuilders: TaxonomyBuilder[]
+  private categoryBuilders: CategoryBuilder[] = []
+  private taxonomyBuilders: TaxonomyBuilder[] = []
 
   constructor(user: ArenaUser, rootDefBuilder: NodeDefEntityBuilder) {
     this.user = user
     this.name = `do_not_use__test_${Date.now()}`
-    this.label = 'DO NOT USE! Test'
-    this.lang = LanguageCode.en
     this.rootDefBuilder = rootDefBuilder
-    this.categoryBuilders = []
-    this.taxonomyBuilders = []
   }
 
   categories(...categoryBuilders: CategoryBuilder[]): this {
