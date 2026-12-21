@@ -208,23 +208,6 @@ export const visitAncestorsAndSelf =
   }
 
 /**
- * Returns the first node satisfying the predicate among the specified node and its ancestors (from the node up to the root).
- */
-export const findAncestor =
-  (node: ArenaRecordNode, predicate: (node: ArenaRecordNode) => boolean) =>
-  (record: ArenaRecord): ArenaRecordNode | undefined => {
-    let result: ArenaRecordNode | undefined = undefined
-    visitAncestorsAndSelf(node, (visitedNode) => {
-      if (predicate(visitedNode)) {
-        result = visitedNode
-        return true
-      }
-      return false
-    })(record)
-    return result
-  }
-
-/**
  * Returns the specified node, if it has the specified node def, or its ancestor with that node def; undefined if not found.
  */
 export const getAncestor =
