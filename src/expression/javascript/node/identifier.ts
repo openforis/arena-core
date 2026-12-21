@@ -8,7 +8,9 @@ const getNativeProperty = (name: string, object: any) => {
     return undefined
   }
   const prop = object?.[name]
-  if (prop === undefined || isForbiddenValue(prop)) {
+  // generic object functions (e.g. toString or hasOwnProperty of a node def) are not native properties
+  const genericObjectFunction = Object.hasOwn(Object.prototype, name) && prop === (Object.prototype as any)[name]
+  if (prop === undefined || isForbiddenValue(prop) || genericObjectFunction) {
     return undefined
   }
   return typeof prop === 'function' ? prop.bind(object) : prop
