@@ -1,4 +1,4 @@
-import { ArenaDictionary } from '../common'
+import { ArenaDictionary, ArenaUuid } from '../common'
 import { AuthGroupName } from './authGroup'
 import { AuthGroups } from './authGroups'
 import { ArenaUser, ArenaUserAuthGroup, UserStatus } from './user'
@@ -14,7 +14,7 @@ const isSystemAdmin = (user: ArenaUser): boolean => getAuthGroups(user).some(Aut
 const isSurveyManager = (user: ArenaUser): boolean => getAuthGroups(user).some(AuthGroups.isSurveyManager)
 
 const getAuthGroupBySurveyUuid =
-  (surveyUuid?: string, includeSystemAdmin = true) =>
+  (surveyUuid?: ArenaUuid, includeSystemAdmin = true) =>
   (user: ArenaUser): ArenaUserAuthGroup | undefined => {
     const authGroups = getAuthGroups(user)
     if (includeSystemAdmin && isSystemAdmin(user)) return authGroups.find(AuthGroups.isSystemAdmin)
@@ -29,7 +29,7 @@ const getAuthGroupByName = (groupName: AuthGroupName) => (user: ArenaUser) => {
 }
 
 const getCombinedExtraProps =
-  (surveyUuid: string) =>
+  (surveyUuid: ArenaUuid) =>
   (user: ArenaUser): ArenaDictionary<any> => {
     const userSurveyAuthGroup = user ? Users.getAuthGroupBySurveyUuid(surveyUuid)(user) : null
     const userAuthGroupExtraProps = userSurveyAuthGroup?.props?.extra ?? {}

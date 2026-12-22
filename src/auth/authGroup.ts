@@ -1,4 +1,5 @@
 import { Permission, RecordStepPermission } from './permission'
+import { ArenaUuid } from '../common'
 
 export enum AuthGroupName {
   systemAdmin = 'systemAdmin',
@@ -13,10 +14,10 @@ export enum AuthGroupName {
 
 export interface ArenaAuthGroup {
   name: AuthGroupName
-  surveyUuid?: string
+  surveyUuid?: ArenaUuid
   permissions?: Array<Permission>
   recordSteps?: { [key: number]: RecordStepPermission }
-  uuid?: string
+  uuid?: ArenaUuid
 }
 
 export const sortedGroupNames = [

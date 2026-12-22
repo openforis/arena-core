@@ -3,10 +3,11 @@ import { ArenaCategoryItem, CategoryItems } from '../../category'
 import { ArenaTaxon } from '../../taxonomy'
 import { ArenaNodeDefCode, NodeDefs, ArenaNodeDefTaxon } from '../../nodeDef'
 import { getNodeDefCategoryLevelIndex } from './nodeDefs'
+import { ArenaUuid } from '../../common'
 
 export const getCategoryItemByUuid = (params: {
   survey: ArenaSurvey
-  itemUuid: string
+  itemUuid: ArenaUuid
 }): ArenaCategoryItem | undefined => {
   const { survey, itemUuid } = params
   return survey.refData?.categoryItemIndex[itemUuid]
@@ -16,12 +17,12 @@ const nullParentItemUuid = 'null'
 
 export const getCategoryItems = (params: {
   survey: ArenaSurvey
-  categoryUuid: string
-  parentItemUuid?: string | null
+  categoryUuid: ArenaUuid
+  parentItemUuid?: ArenaUuid | null
 }): ArenaCategoryItem[] => {
   const { survey, categoryUuid } = params
   const parentItemUuid = params.parentItemUuid ?? nullParentItemUuid
-  const itemUuids: string[] = Object.values(
+  const itemUuids: ArenaUuid[] = Object.values(
     survey.refData?.categoryItemUuidIndex?.[categoryUuid]?.[parentItemUuid] ?? {}
   )
   const items = itemUuids.reduce((acc: ArenaCategoryItem[], itemUuid) => {
@@ -47,8 +48,8 @@ export const getCategoryItems = (params: {
 
 export const getCategoryItemUuidByCode = (params: {
   survey: ArenaSurvey
-  categoryUuid: string
-  parentItemUuid: string | undefined
+  categoryUuid: ArenaUuid
+  parentItemUuid: ArenaUuid | undefined
   code: string
 }): string | undefined => {
   const { survey, categoryUuid, parentItemUuid = nullParentItemUuid, code } = params
@@ -57,12 +58,12 @@ export const getCategoryItemUuidByCode = (params: {
 
 export const getCategoryItemByCodePaths = (params: {
   survey: ArenaSurvey
-  categoryUuid: string
+  categoryUuid: ArenaUuid
   codePaths: string[]
 }): ArenaCategoryItem | undefined => {
   const { survey, categoryUuid, codePaths } = params
   const itemUuid = codePaths.reduce(
-    (currentParentUuid: string | undefined, code) =>
+    (currentParentUuid: ArenaUuid | undefined, code) =>
       currentParentUuid
         ? getCategoryItemUuidByCode({ survey, categoryUuid, parentItemUuid: currentParentUuid, code })
         : undefined,
@@ -71,7 +72,11 @@ export const getCategoryItemByCodePaths = (params: {
   return itemUuid ? getCategoryItemByUuid({ survey, itemUuid }) : undefined
 }
 
-export const getCategoryItemsInLevel = (params: { survey: ArenaSurvey; categoryUuid: string; levelIndex?: number }) => {
+export const getCategoryItemsInLevel = (params: {
+  survey: ArenaSurvey
+  categoryUuid: ArenaUuid
+  levelIndex?: number
+}) => {
   const { survey, categoryUuid, levelIndex = 0 } = params
   const rootItems = getCategoryItems({ survey, categoryUuid })
   if (levelIndex === 0) return rootItems
@@ -99,14 +104,14 @@ export const getCategoryItemsByNodeDef = (params: { survey: ArenaSurvey; nodeDef
   return getCategoryItemsInLevel({ survey, categoryUuid, levelIndex })
 }
 
-export const getTaxonByUuid = (params: { survey: ArenaSurvey; taxonUuid: string }): ArenaTaxon | undefined => {
+export const getTaxonByUuid = (params: { survey: ArenaSurvey; taxonUuid: ArenaUuid }): ArenaTaxon | undefined => {
   const { survey, taxonUuid } = params
   return survey.refData?.taxonIndex?.[taxonUuid]
 }
 
 export const getTaxonByCode = (params: {
   survey: ArenaSurvey
-  taxonomyUuid: string
+  taxonomyUuid: ArenaUuid
   taxonCode: string
 }): ArenaTaxon | undefined => {
   const { survey, taxonomyUuid, taxonCode } = params
@@ -116,10 +121,10 @@ export const getTaxonByCode = (params: {
 
 export const getTaxonVernacularNameUuid = (params: {
   survey: ArenaSurvey
-  taxonomyUuid: string
+  taxonomyUuid: ArenaUuid
   taxonCode: string
   vernacularName: string
-}): string | undefined => {
+}): ArenaUuid | undefined => {
   const { survey, taxonomyUuid, taxonCode, vernacularName } = params
   const taxon = getTaxonByCode({ survey, taxonomyUuid, taxonCode })
   const vernacularNameObj = Object.values(taxon?.vernacularNames ?? {})
@@ -132,7 +137,7 @@ export const includesTaxonVernacularName = (params: {
   survey: ArenaSurvey
   nodeDef: ArenaNodeDefTaxon
   taxonCode: string
-  vernacularNameUuid: string
+  vernacularNameUuid: ArenaUuid
 }): boolean => {
   const { survey, nodeDef, taxonCode, vernacularNameUuid } = params
   const taxonomyUuid = NodeDefs.getTaxonomyUuid(nodeDef)

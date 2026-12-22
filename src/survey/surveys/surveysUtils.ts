@@ -1,5 +1,5 @@
 import { ArenaCategoryItem } from '../../category'
-import { ArenaDictionary } from '../../common'
+import { ArenaDictionary, ArenaUuid } from '../../common'
 import { ArenaNodeDef, ArenaNodeDefCode, NodeDefs } from '../../nodeDef'
 import { ArenaSurvey, SurveyDependencyType } from '../survey'
 import { getNodeDefDependents } from './dependencies'
@@ -8,7 +8,7 @@ import { getCategoryItems } from './refsData'
 export const getEnumeratingCategoryItems = (params: {
   survey: ArenaSurvey
   enumerator: ArenaNodeDefCode
-  parentItemUuid?: string
+  parentItemUuid?: ArenaUuid
 }): ArenaCategoryItem[] => {
   const { survey, enumerator, parentItemUuid } = params
   const categoryUuid = NodeDefs.getCategoryUuid(enumerator)!

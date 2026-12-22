@@ -6,9 +6,10 @@ import { ArenaRecord } from '../record'
 import { ArenaSurvey, Surveys } from '../../survey'
 import { RecordValidations } from '../recordValidations'
 import { ArenaValidationFields } from '../../validation/validation'
+import { ArenaUuid } from '../../common'
 
 const createValidationResult = (params: {
-  nodeDefUuid: string
+  nodeDefUuid: ArenaUuid
   isMinCountValidation: boolean
   minCount: number
   maxCount: number

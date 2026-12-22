@@ -3,6 +3,7 @@ import { ArenaNodeDef, ArenaNodeDefEntity, ArenaNodeDefMap, NodeDefs } from '../
 import { ArenaNodeDefEntityLayoutChildItem } from '../nodeDef/types/entity'
 import { Objects } from '../utils'
 import { ArenaMutationOptions } from '../utils/mutationOptions'
+import { ArenaUuid } from '../common'
 
 type NodeDefsFixParams = ArenaMutationOptions & {
   nodeDefs: ArenaNodeDefMap
@@ -26,7 +27,7 @@ type LayoutPropFixerFnParams = LayoutPropFixParams & { propOld: any }
 const calculateNodeDefHierarchy = (params: { nodeDef: ArenaNodeDef<any>; nodeDefs: ArenaNodeDefMap }): string[] => {
   const { nodeDef, nodeDefs } = params
   const hierarchy = []
-  const visitedNodeDefUuids = new Set<string>()
+  const visitedNodeDefUuids = new Set<ArenaUuid>()
   let currentParentUuid = nodeDef.parentUuid
   while (currentParentUuid) {
     if (visitedNodeDefUuids.has(currentParentUuid)) {

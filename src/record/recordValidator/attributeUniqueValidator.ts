@@ -5,6 +5,7 @@ import { ArenaSurvey, Surveys } from '../../survey'
 import { ArenaValidationResult, ValidationResultFactory, ValidationSeverity } from '../../validation'
 import { ArenaRecord } from '../record'
 import { Records } from '../records'
+import { ArenaUuid } from '../../common'
 
 /**
  * Attributes with the same def in sibling entities (same grandparent), indexed by the equality key of their value:
@@ -28,7 +29,7 @@ const _getSiblingAttributesIndex = (params: {
   survey: ArenaSurvey
   record: ArenaRecord
   grandParentEntity: ArenaRecordNode
-  parentEntityDefUuid: string
+  parentEntityDefUuid: ArenaUuid
   nodeDef: ArenaAnyNodeDef
   cache: UniqueAttributesCache
 }): SiblingAttributesIndex => {

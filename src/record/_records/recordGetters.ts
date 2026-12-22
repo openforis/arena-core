@@ -1,5 +1,5 @@
 import { ArenaAppInfo } from '../../app'
-import { ArenaDictionary, TraverseMethod } from '../../common'
+import { ArenaDictionary, TraverseMethod, ArenaUuid } from '../../common'
 import { SystemError, SystemErrorKeys } from '../../error'
 import { ArenaRecordNode, ArenaRecordNodePointer, RecordNodes, ArenaRecordNodesMap } from '../../node'
 import { RecordNodeValues } from '../../node/nodeValues'
@@ -62,14 +62,14 @@ export const getNodesIndexOrBuild = (record: ArenaRecord): RecordNodesIndex =>
  * Like the other node getters, it does not throw an error when the node is not found.
  */
 export const getNodeByUuid =
-  (uuid: string) =>
+  (uuid: ArenaUuid) =>
   (record: ArenaRecord): ArenaRecordNode | undefined =>
     record.nodes?.[uuid]
 
 export const getNodesByUuids =
-  (uuids: string[]) =>
+  (uuids: ArenaUuid[]) =>
   (record: ArenaRecord): ArenaRecordNode[] =>
-    uuids.map((uuid: string) => record.nodes?.[uuid]) as ArenaRecordNode[]
+    uuids.map((uuid: ArenaUuid) => record.nodes?.[uuid]) as ArenaRecordNode[]
 
 /**
  * Returns the root node, or undefined if the record has no nodes.
@@ -83,7 +83,7 @@ export const getRoot = (record: ArenaRecord): ArenaRecordNode | undefined => {
 }
 
 export const getChildren =
-  (parentNode: ArenaRecordNode, childDefUuid?: string) =>
+  (parentNode: ArenaRecordNode, childDefUuid?: ArenaUuid) =>
   (record: ArenaRecord): ArenaRecordNode[] => {
     if (record._nodesIndex) {
       const childrenUuids = childDefUuid
@@ -104,7 +104,7 @@ export const getChildren =
  * Throws an error if more than one child is found.
  */
 export const getChild =
-  (parentNode: ArenaRecordNode, childDefUuid: string) =>
+  (parentNode: ArenaRecordNode, childDefUuid: ArenaUuid) =>
   (record: ArenaRecord): ArenaRecordNode | undefined => {
     const children = getChildren(parentNode, childDefUuid)(record)
     if (children.length > 1) {
@@ -124,7 +124,7 @@ export const getParent =
     getParentNode(record, node)
 
 export const getNodesByDefUuid =
-  (nodeDefUuid: string) =>
+  (nodeDefUuid: ArenaUuid) =>
   (record: ArenaRecord): ArenaRecordNode[] => {
     if (record._nodesIndex) {
       const nodeUuids = RecordNodesIndexReader.getNodeUuidsByDef(nodeDefUuid)(record._nodesIndex)
@@ -134,7 +134,7 @@ export const getNodesByDefUuid =
   }
 
 const isNodeFlagTrue =
-  (isChildFlagTrue: (parent: ArenaRecordNode, nodeDefUuid: string) => boolean) =>
+  (isChildFlagTrue: (parent: ArenaRecordNode, nodeDefUuid: ArenaUuid) => boolean) =>
   (node: ArenaRecordNode) =>
   (record: ArenaRecord): boolean => {
     let child = node
@@ -211,7 +211,7 @@ export const visitAncestorsAndSelf =
  * Returns the specified node, if it has the specified node def, or its ancestor with that node def; undefined if not found.
  */
 export const getAncestor =
-  (node: ArenaRecordNode, ancestorDefUuid: string) =>
+  (node: ArenaRecordNode, ancestorDefUuid: ArenaUuid) =>
   (record: ArenaRecord): ArenaRecordNode | undefined => {
     let ancestor: ArenaRecordNode | undefined = node
     while (ancestor && ancestor.nodeDefUuid !== ancestorDefUuid) {
@@ -460,7 +460,7 @@ export const findEntityByKeyValues =
     survey: ArenaSurvey,
     cycle: string,
     parentEntity: ArenaRecordNode,
-    entityDefUuid: string,
+    entityDefUuid: ArenaUuid,
     keyValuesByDefUuid: ArenaDictionary<any>
   ) =>
   (record: ArenaRecord): ArenaRecordNode | undefined => {
@@ -492,7 +492,7 @@ export const findEntityByKeyValues =
   }
 
 export const findEntityWithSameKeysInAnotherRecord =
-  (survey: ArenaSurvey, cycle: string, entityUuid: string, recordOther: ArenaRecord) =>
+  (survey: ArenaSurvey, cycle: string, entityUuid: ArenaUuid, recordOther: ArenaRecord) =>
   (record: ArenaRecord): ArenaRecordNode | undefined => {
     const entity = getNodeByUuid(entityUuid)(record)
     if (!entity) return undefined

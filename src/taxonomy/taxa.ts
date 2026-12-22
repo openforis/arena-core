@@ -1,10 +1,11 @@
 import { ArenaTaxon } from './taxon'
 import { ArenaVernacularName } from './taxonVernacularName'
+import { ArenaUuid } from '../common'
 
 const getCode = (taxon: ArenaTaxon) => taxon.props.code
 const getScientificName = (taxon: ArenaTaxon) => taxon.props.scientificName
 const getVernacularNameByUuid =
-  (vernacularNameUuid: string) =>
+  (vernacularNameUuid: ArenaUuid) =>
   (taxon: ArenaTaxon): ArenaVernacularName | undefined => {
     const vernacularNamesByLang = taxon?.vernacularNames ?? {}
     const vernacularNameArrays = Object.values(vernacularNamesByLang)
@@ -21,7 +22,7 @@ const getVernacularNameByUuid =
 const getVernacularNameName = (vernacularName: ArenaVernacularName): string | undefined => vernacularName?.props?.name
 const getVernacularNameLang = (vernacularName: ArenaVernacularName): string | undefined => vernacularName?.props?.lang
 
-const getVernacularNameAndLang = (vernacularNameUuid: string) => (taxon: ArenaTaxon) => {
+const getVernacularNameAndLang = (vernacularNameUuid: ArenaUuid) => (taxon: ArenaTaxon) => {
   let vernacularName, vernacularLang
   const vernacularNameObj = getVernacularNameByUuid(vernacularNameUuid)(taxon)
   if (vernacularNameObj) {

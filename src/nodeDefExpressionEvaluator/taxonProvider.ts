@@ -1,17 +1,18 @@
 import { ArenaSurvey } from '../survey'
 import { ArenaTaxon } from '../taxonomy'
+import { ArenaUuid } from '../common'
 
 export interface ArenaTaxonProvider {
   getTaxonByCode: (params: {
     survey: ArenaSurvey
-    taxonomyUuid: string
+    taxonomyUuid: ArenaUuid
     taxonCode: string
     draft: boolean
   }) => Promise<ArenaTaxon | undefined>
   getTaxonByUuid: (params: {
     survey: ArenaSurvey
-    taxonomyUuid: string
-    taxonUuid: string
+    taxonomyUuid: ArenaUuid
+    taxonUuid: ArenaUuid
     draft: boolean
   }) => Promise<ArenaTaxon | undefined>
 }

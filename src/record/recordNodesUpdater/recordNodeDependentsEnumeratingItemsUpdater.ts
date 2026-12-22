@@ -11,6 +11,7 @@ import { RecordNodeDependentsUpdateParams } from './recordNodeDependentsUpdatePa
 import { createEnumeratedEntityNode } from './recordNodesCreator'
 import { removeNodes } from './recordNodesDeleter'
 import { RecordUpdateResult } from './recordUpdateResult'
+import { ArenaUuid } from '../../common'
 
 const getEnumeratingItemsNodePointers = (params: {
   survey: ArenaSurvey
@@ -98,7 +99,7 @@ export const syncEnumeratingItemsEntities = async (
   })(updateResult.record)
 
   const targetItemUuids = new Set(categoryItems.map((item) => item.uuid))
-  const existingItemUuids = new Set<string>()
+  const existingItemUuids = new Set<ArenaUuid>()
 
   for (const existingEntity of existingEntities) {
     const existingEnumerator = getChild(existingEntity, enumeratorDef.uuid)(updateResult.record)

@@ -10,6 +10,7 @@ import { RecordNodesUpdater, RecordUpdateResult } from './recordNodesUpdater'
 import { ArenaRecordNodeCreateParams, ArenaRecordNodesUpdateParams } from './recordNodesUpdater/recordNodesCreator'
 import { Records } from './records'
 import { RecordValidator } from './recordValidator'
+import { ArenaUuid } from '../common'
 import { updateUserDependentStates } from './recordUserDependentsUpdater'
 
 const validationDependencyTypes = [
@@ -174,7 +175,7 @@ const createRootEntity = async (
 
 const updateAttributeValue = async (
   params: ArenaRecordNodesUpdateParams & {
-    attributeUuid: string
+    attributeUuid: ArenaUuid
     // its shape depends on the attribute type (see ArenaRecordNodeValue)
     value: unknown
   }
@@ -216,7 +217,7 @@ const getEntityKeyOrUniqueAttributes = (params: {
 const getSiblingKeyOrUniqueAttributes = (params: {
   survey: ArenaSurvey
   record: ArenaRecord
-  nodeUuids: string[]
+  nodeUuids: ArenaUuid[]
 }): ArenaRecordNodesMap => {
   const { survey, record, nodeUuids } = params
   const nodeUuidsSet = new Set(nodeUuids)
@@ -247,7 +248,7 @@ const getSiblingKeyOrUniqueAttributes = (params: {
 
 const deleteNodes = async (
   params: ArenaRecordNodesUpdateParams & {
-    nodeUuids: string[]
+    nodeUuids: ArenaUuid[]
   }
 ): Promise<RecordUpdateResult> => {
   const { survey, nodeUuids, record: _record, sideEffect = false } = params
@@ -268,7 +269,9 @@ const deleteNodes = async (
   return result
 }
 
-const deleteNode = async (params: ArenaRecordNodesUpdateParams & { nodeUuid: string }): Promise<RecordUpdateResult> => {
+const deleteNode = async (
+  params: ArenaRecordNodesUpdateParams & { nodeUuid: ArenaUuid }
+): Promise<RecordUpdateResult> => {
   const { nodeUuid } = params
   return deleteNodes({ ...params, nodeUuids: [nodeUuid] })
 }

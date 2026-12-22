@@ -1,4 +1,4 @@
-import { ArenaService } from '../common'
+import { ArenaService, ArenaUuid } from '../common'
 import {
   ArenaUserAuthRefreshToken,
   ArenaUserAuthRefreshTokenProps,
@@ -17,7 +17,7 @@ export interface ArenaUserAuthTokenService extends ArenaService {
    * @returns An object containing the created AuthToken and UserAuthRefreshToken.
    */
   createUserAuthTokens(
-    options: { userUuid: string; props: ArenaUserAuthRefreshTokenProps },
+    options: { userUuid: ArenaUuid; props: ArenaUserAuthRefreshTokenProps },
     dbClient?: any
   ): Promise<{ authToken: ArenaAuthToken; refreshToken: ArenaUserAuthRefreshToken }>
 
@@ -28,10 +28,10 @@ export interface ArenaUserAuthTokenService extends ArenaService {
    * @param options.fileName The name of the file to be downloaded.
    * @returns An AuthToken object containing the token string, creation date, and expiration date.
    */
-  createDownloadAuthToken(options: { userUuid: string; fileName: string }): ArenaAuthToken
+  createDownloadAuthToken(options: { userUuid: ArenaUuid; fileName: string }): ArenaAuthToken
 
   // ==== READ
-  getByUuid(tokenUuid: string): Promise<ArenaUserAuthRefreshToken | null>
+  getByUuid(tokenUuid: ArenaUuid): Promise<ArenaUserAuthRefreshToken | null>
 
   // ==== UPDATE
   /**
@@ -50,8 +50,8 @@ export interface ArenaUserAuthTokenService extends ArenaService {
     refreshToken: ArenaUserAuthRefreshToken
   } | null>
 
-  revoke(options: { tokenUuid: string }): Promise<void>
-  revokeAll(options: { userUuid: string }): Promise<void>
+  revoke(options: { tokenUuid: ArenaUuid }): Promise<void>
+  revokeAll(options: { userUuid: ArenaUuid }): Promise<void>
 
   // ==== DELETE
   deleteExpired(): Promise<number>

@@ -1,13 +1,13 @@
 import { ArenaSurveyRefData } from './refData'
-import { ArenaFactory } from '../../common'
+import { ArenaFactory, ArenaUuid } from '../../common'
 import { ArenaTaxon } from '../../taxonomy'
 import { ArenaCategoryItem } from '../../category'
 import { Objects } from '../../utils'
 
 export type SurveyRefDataFactoryParams = {
-  itemsByCategoryUuid?: { [categoryUuid: string]: ArenaCategoryItem[] }
-  taxonUuidIndex?: { [taxonomyUuid: string]: { [taxonCode: string]: string } }
-  taxonIndex?: { [taxonUuid: string]: ArenaTaxon }
+  itemsByCategoryUuid?: { [categoryUuid: ArenaUuid]: ArenaCategoryItem[] }
+  taxonUuidIndex?: { [taxonomyUuid: ArenaUuid]: { [taxonCode: string]: ArenaUuid } }
+  taxonIndex?: { [taxonUuid: ArenaUuid]: ArenaTaxon }
 }
 
 export const SurveyRefDataFactory: ArenaFactory<ArenaSurveyRefData, SurveyRefDataFactoryParams> = {
@@ -22,9 +22,9 @@ export const SurveyRefDataFactory: ArenaFactory<ArenaSurveyRefData, SurveyRefDat
       ...params,
     }
     const categoryItemUuidIndex: {
-      [categoryUuid: string]: { [parentItemUuid: string]: { [code: string]: string } }
+      [categoryUuid: ArenaUuid]: { [parentItemUuid: string]: { [code: string]: ArenaUuid } }
     } = {}
-    const categoryItemIndex: { [categoryItemUuid: string]: ArenaCategoryItem } = {}
+    const categoryItemIndex: { [categoryItemUuid: ArenaUuid]: ArenaCategoryItem } = {}
 
     Object.entries(itemsByCategoryUuid).forEach(([categoryUuid, items]) => {
       items.forEach((item) => {

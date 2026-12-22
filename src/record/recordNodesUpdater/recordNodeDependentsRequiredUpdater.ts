@@ -9,6 +9,7 @@ import { ArenaRecordExpressionEvaluationContext } from './recordExpressionEvalua
 import { getDependentNodePointersByType, getNodeCurrent } from './recordNodesDependentsUpdaterCommons'
 import { RecordNodeDependentsUpdateParams } from './recordNodeDependentsUpdateParams'
 import { RecordUpdateResult } from './recordUpdateResult'
+import { ArenaUuid } from '../../common'
 
 const expressionEvaluator = new RecordExpressionEvaluator()
 
@@ -96,7 +97,7 @@ const updateNodeDefRequiredFlags = async (
  * e.g. after their "required if" condition has been added, changed or removed. Validation is not updated.
  */
 export const updateRequiredFlags = async (
-  params: ArenaRecordExpressionEvaluationContext & { nodeDefUuids: string[] }
+  params: ArenaRecordExpressionEvaluationContext & { nodeDefUuids: ArenaUuid[] }
 ): Promise<RecordUpdateResult> => {
   const { survey, record, nodeDefUuids } = params
   const updateResult = new RecordUpdateResult({ record })

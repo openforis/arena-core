@@ -1,4 +1,4 @@
-import { ArenaObject, ArenaDictionary } from '../common'
+import { ArenaObject, ArenaDictionary, ArenaUuid } from '../common'
 import { ArenaLabels } from '../language'
 
 export interface ArenaCategoryItemProps {
@@ -11,7 +11,7 @@ export interface ArenaCategoryItemProps {
 export interface ArenaCategoryItem extends ArenaObject<ArenaCategoryItemProps> {
   draft?: boolean
   id?: number
-  levelUuid?: string
-  parentUuid?: string
+  levelUuid?: ArenaUuid
+  parentUuid?: ArenaUuid
   published?: boolean
 }

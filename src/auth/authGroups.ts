@@ -7,6 +7,7 @@ import {
   sortedGroupNames,
 } from './authGroup'
 import { RecordStepPermission } from './permission'
+import { ArenaUuid } from '../common'
 
 const isSystemAdmin = (authGroup: ArenaAuthGroup): boolean => authGroup?.name === AuthGroupName.systemAdmin
 
@@ -14,12 +15,12 @@ const isSurveyManager = (authGroup: ArenaAuthGroup): boolean => authGroup?.name 
 
 const isSurveyGroup = (authGroup: ArenaAuthGroup): boolean => !isSystemAdmin(authGroup) && !isSurveyManager(authGroup)
 
-const getSurveyUuid = (authGroup: ArenaAuthGroup): string | undefined => authGroup?.surveyUuid
+const getSurveyUuid = (authGroup: ArenaAuthGroup): ArenaUuid | undefined => authGroup?.surveyUuid
 
 const getRecordSteps = (authGroup?: ArenaAuthGroup): { [key: string]: RecordStepPermission } | undefined =>
   authGroup?.recordSteps
 
-const getDefaultAuthGroups = (surveyUuid: string): ArenaAuthGroup[] =>
+const getDefaultAuthGroups = (surveyUuid: ArenaUuid): ArenaAuthGroup[] =>
   createDefaultAuthGroups().map((group) => ({ ...group, uuid: UUIDs.v4(), surveyUuid }))
 
 const getPermissions = (group: ArenaAuthGroup) => permissionsByGroupName[group.name] ?? []

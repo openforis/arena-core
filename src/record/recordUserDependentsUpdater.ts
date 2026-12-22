@@ -7,6 +7,7 @@ import { calculateBooleanValueNext } from './recordNodesUpdater/recordNodeDepend
 import { ArenaRecordNodesUpdateParams } from './recordNodesUpdater/recordNodesCreator'
 import { RecordUpdateResult } from './recordNodesUpdater/recordUpdateResult'
 import { Records } from './records'
+import { ArenaUuid } from '../common'
 
 // functions whose result depends on the user editing the record
 const userDependentFunctionNames = ['userEmail', 'userIsRecordOwner', 'userName', 'userProp']
@@ -23,10 +24,10 @@ const usesUserDependentFunctions = (expressions: ArenaNodeDefExpression[]): bool
 
 type BooleanState = {
   getExpressions: (nodeDef: ArenaAnyNodeDef) => ArenaNodeDefExpression[]
-  getValuePrev: (parentNode: ArenaRecordNode, nodeDefUuid: string) => boolean
+  getValuePrev: (parentNode: ArenaRecordNode, nodeDefUuid: ArenaUuid) => boolean
   assocValue: (
     parentNode: ArenaRecordNode,
-    nodeDefUuid: string,
+    nodeDefUuid: ArenaUuid,
     value: boolean,
     options: ArenaRecordNodeUpdateOptions
   ) => ArenaRecordNode

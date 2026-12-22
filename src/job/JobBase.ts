@@ -1,5 +1,5 @@
 import { ArenaUser } from '../auth'
-import { ArenaDictionary } from '../common'
+import { ArenaDictionary, ArenaUuid } from '../common'
 import { SystemError, SystemErrorKeys } from '../error'
 import { ArenaLogger } from '../logger'
 import { ArenaSurvey } from '../survey'
@@ -53,7 +53,7 @@ export abstract class JobBase<C extends ArenaJobContext, R = undefined> implemen
     user: 'user',
   }
 
-  readonly uuid: string
+  readonly uuid: ArenaUuid
   readonly type: string
   status: JobStatus = JobStatus.pending
   startTime?: Date
@@ -121,7 +121,7 @@ export abstract class JobBase<C extends ArenaJobContext, R = undefined> implemen
     return this.context.user
   }
 
-  protected get userUuid(): string | undefined {
+  protected get userUuid(): ArenaUuid | undefined {
     return this.user?.uuid
   }
 

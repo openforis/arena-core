@@ -1,12 +1,12 @@
-import { ArenaObject } from '../common'
+import { ArenaObject, ArenaUuid } from '../common'
 
 export interface ArenaChainNodeDefProps {
   active: boolean
 }
 
 export interface ArenaChainNodeDef extends ArenaObject<ArenaChainNodeDefProps> {
-  chainUuid: string
+  chainUuid: ArenaUuid
   index: number
-  nodeDefUuid: string
+  nodeDefUuid: ArenaUuid
   script?: string
 }

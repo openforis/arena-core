@@ -1,4 +1,4 @@
-import { ArenaFactory } from '../common'
+import { ArenaFactory, ArenaUuid } from '../common'
 import { ArenaTaxonomy, ArenaTaxonomyProps } from './taxonomy'
 import { ArenaTaxon, ArenaTaxonProps } from './taxon'
 import { ArenaVernacularName } from './taxonVernacularName'
@@ -36,7 +36,7 @@ export const TaxonomyFactory: ArenaFactory<ArenaTaxonomy, ArenaTaxonomyFactoryPa
 // Taxon
 export type ArenaTaxonFactoryParams = {
   props: ArenaTaxonProps
-  taxonomyUuid: string
+  taxonomyUuid: ArenaUuid
   vernacularNames?: {
     [key: string]: ArenaVernacularName[]
   }

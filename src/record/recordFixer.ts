@@ -5,6 +5,7 @@ import { Objects } from '../utils'
 import type { ArenaRecord } from './record'
 import { RecordUpdateResult } from './recordNodesUpdater'
 import { Records } from './records'
+import { ArenaUuid } from '../common'
 
 const fixCodeAttribute = (params: {
   survey: ArenaSurvey
@@ -94,7 +95,7 @@ const insertMissingSingleNodes = (params: {
   return updateResult
 }
 
-const deleteNodesByDefUuid = (params: { record: ArenaRecord; nodeDefUuid: string; sideEffect: boolean }) => {
+const deleteNodesByDefUuid = (params: { record: ArenaRecord; nodeDefUuid: ArenaUuid; sideEffect: boolean }) => {
   const { record, nodeDefUuid, sideEffect } = params
   const updateResult = new RecordUpdateResult({ record })
 
@@ -130,7 +131,7 @@ const fixRecord = (params: { survey: ArenaSurvey; record: ArenaRecord; sideEffec
   const result = new RecordUpdateResult({ record })
 
   // 1. delete nodes with non existing node defs (and their descendants), once per missing node def
-  const missingNodeDefUuids = new Set<string>()
+  const missingNodeDefUuids = new Set<ArenaUuid>()
   for (const { nodeDefUuid } of Records.getNodesArray(record)) {
     if (!Surveys.findNodeDefByUuid({ survey, uuid: nodeDefUuid })) {
       missingNodeDefUuids.add(nodeDefUuid)

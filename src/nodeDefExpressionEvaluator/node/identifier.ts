@@ -10,6 +10,7 @@ import { SystemError, SystemErrorKeys } from '../../error'
 import { ValidatorErrorKeys } from '../../validation'
 import { NodeNativeProperties } from './nodeDefExpressionNativeProperties'
 import { RecordNodeValues } from '../../node/nodeValues'
+import { ArenaUuid } from '../../common'
 
 /**
  * Determines the actual context node def
@@ -138,7 +139,7 @@ export class NodeDefIdentifierEvaluator extends IdentifierEvaluator<NodeDefExpre
     })
   }
 
-  private addReferencedNodeDefUuid(uuid: string) {
+  private addReferencedNodeDefUuid(uuid: ArenaUuid) {
     const { context } = this
     const { referencedNodeDefUuids = new Set() } = context
     context.referencedNodeDefUuids = referencedNodeDefUuids.add(uuid)
@@ -171,8 +172,8 @@ export class NodeDefIdentifierEvaluator extends IdentifierEvaluator<NodeDefExpre
     const { context } = this
     const { survey, includeAnalysis } = context
 
-    const reachableNodeDefUuids = new Set<string>()
-    const visitedUuids = new Set<string>()
+    const reachableNodeDefUuids = new Set<ArenaUuid>()
+    const visitedUuids = new Set<ArenaUuid>()
 
     const queue = new Queue<ArenaAnyNodeDef>()
 

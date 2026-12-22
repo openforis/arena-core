@@ -9,6 +9,7 @@ import { NodeDefExpressionContext } from './context'
 import { ArenaNodeDef } from '../nodeDef/nodeDef'
 import { ArenaSurvey } from '../survey'
 import { getNodeDefParent } from '../survey/surveys/nodeDefs'
+import { ArenaUuid } from '../common'
 
 export type ExpressionEvaluatorParams = {
   expression: string
@@ -32,9 +33,9 @@ export class NodeDefExpressionEvaluator extends JavascriptExpressionEvaluator<No
 
   async _eval(
     params: ExpressionEvaluatorParams,
-    referencedNodeDefUuids: Set<string> = new Set(),
-    nodeDateReferencedNodeDefUuids: Set<string> = new Set()
-  ): Promise<{ result: any; referencedNodeDefUuids: Set<string> }> {
+    referencedNodeDefUuids: Set<ArenaUuid> = new Set(),
+    nodeDateReferencedNodeDefUuids: Set<ArenaUuid> = new Set()
+  ): Promise<{ result: any; referencedNodeDefUuids: Set<ArenaUuid> }> {
     const {
       expression,
       user,
@@ -67,8 +68,8 @@ export class NodeDefExpressionEvaluator extends JavascriptExpressionEvaluator<No
    * If the evaluation fails, the node defs referenced before the error are returned: an empty set would drop
    * all the dependencies of the expression.
    */
-  async findReferencedNodeDefUuids(params: ExpressionEvaluatorParams): Promise<Set<string>> {
-    const referencedNodeDefUuids: Set<string> = new Set()
+  async findReferencedNodeDefUuids(params: ExpressionEvaluatorParams): Promise<Set<ArenaUuid>> {
+    const referencedNodeDefUuids: Set<ArenaUuid> = new Set()
     try {
       await this._eval(params, referencedNodeDefUuids)
     } catch {
@@ -83,9 +84,9 @@ export class NodeDefExpressionEvaluator extends JavascriptExpressionEvaluator<No
    */
   async findReferencedNodeDefUuidsWithNodeDates(
     params: ExpressionEvaluatorParams
-  ): Promise<{ referencedNodeDefUuids: Set<string>; nodeDateReferencedNodeDefUuids: Set<string> }> {
-    const referencedNodeDefUuids: Set<string> = new Set()
-    const nodeDateReferencedNodeDefUuids: Set<string> = new Set()
+  ): Promise<{ referencedNodeDefUuids: Set<ArenaUuid>; nodeDateReferencedNodeDefUuids: Set<ArenaUuid> }> {
+    const referencedNodeDefUuids: Set<ArenaUuid> = new Set()
+    const nodeDateReferencedNodeDefUuids: Set<ArenaUuid> = new Set()
     try {
       await this._eval(params, referencedNodeDefUuids, nodeDateReferencedNodeDefUuids)
     } catch {

@@ -1,23 +1,24 @@
 import { ArenaCategoryItem } from '../category'
 import { ArenaSurvey } from '../survey'
+import { ArenaUuid } from '../common'
 
 export interface ArenaCategoryItemProvider {
   getItemByCodePaths: (params: {
     survey: ArenaSurvey
-    categoryUuid: string
+    categoryUuid: ArenaUuid
     codePaths: string[]
     draft?: boolean
   }) => Promise<ArenaCategoryItem | undefined>
   getItemByUuid: (params: {
     survey: ArenaSurvey
-    categoryUuid: string
-    itemUuid: string
+    categoryUuid: ArenaUuid
+    itemUuid: ArenaUuid
     draft?: boolean
   }) => Promise<ArenaCategoryItem | undefined>
   getItems: (params: {
     survey: ArenaSurvey
-    categoryUuid: string
-    parentItemUuid?: string
+    categoryUuid: ArenaUuid
+    parentItemUuid?: ArenaUuid
     draft?: boolean
   }) => Promise<ArenaCategoryItem[]>
 }

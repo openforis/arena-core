@@ -1,4 +1,5 @@
 import { ArenaAppInfo } from '../app'
+import { ArenaUuid } from '../common'
 
 export type ArenaAuthToken = {
   token: string
@@ -13,22 +14,22 @@ export type ArenaUserAuthRefreshTokenProps = {
 }
 
 export type ArenaUserAuthRefreshToken = ArenaAuthToken & {
-  uuid: string
-  userUuid: string
+  uuid: ArenaUuid
+  userUuid: ArenaUuid
   props: ArenaUserAuthRefreshTokenProps
   revoked?: boolean
 }
 
 export type ArenaUserTokenPayload = {
-  userUuid: string
+  userUuid: ArenaUuid
 }
 
 export type ArenaUserAuthTokenPayload = ArenaUserTokenPayload & {
-  uuid?: string
+  uuid?: ArenaUuid
 }
 
 export type ArenaUserAuthRefreshTokenPayload = ArenaUserTokenPayload & {
-  uuid: string
+  uuid: ArenaUuid
 }
 
 export type ArenaDownloadAuthTokenPayload = ArenaUserTokenPayload & {

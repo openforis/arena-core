@@ -2,6 +2,7 @@ import { ArenaLabels, LanguageCode } from '../language'
 import { getLabelOrDefault } from '../language/labels'
 import { Objects, UUIDs } from '../utils'
 import { ArenaDataQuery, ArenaDataQuerySummary, ArenaDataQuerySummaryProps } from './dataQuery'
+import { ArenaUuid } from '../common'
 
 const PropKeys = {
   name: 'name',
@@ -18,7 +19,7 @@ const create = (params: { props?: ArenaDataQuerySummaryProps; content?: ArenaDat
   return { uuid: UUIDs.v4(), content, props }
 }
 
-const getUuid = (querySummary: ArenaDataQuerySummary): string => querySummary?.uuid ?? ''
+const getUuid = (querySummary: ArenaDataQuerySummary): ArenaUuid => querySummary?.uuid ?? ''
 
 const getName = (querySummary: ArenaDataQuerySummary): string => querySummary?.props?.name ?? ''
 
