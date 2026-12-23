@@ -8,16 +8,7 @@ import { ArenaSurvey, Surveys } from '../../survey'
 
 import { ArenaDictionary, ArenaUuid } from '../../common'
 import { Objects } from '../../utils'
-
-/**
- * Sibling entities (same parent and entity def) indexed by the equality key of their key values:
- * entities with the same equality key are duplicates; entities whose equality key cannot be built (see getValueEqualityKey)
- * are compared with every sibling.
- */
-type SiblingEntitiesKeysIndex = {
-  entitiesByEqualityKey: Map<string, ArenaRecordNode[]>
-  entitiesWithoutEqualityKey: ArenaRecordNode[]
-}
+import { createNodesEqualityIndex, hasDuplicates, NodesEqualityIndex } from './nodesEqualityIndex'
 
 /**
  * Cache of entity key values (and key defs by entity def) used during a single validation run (the record doesn't change):
@@ -28,7 +19,8 @@ export type EntityKeysCache = {
   keyDefsByEntityDefUuid: Map<ArenaUuid, ArenaAnyNodeDef[]>
   keyValuesByEntityUuid: Map<ArenaUuid, ArenaDictionary<any>>
   equalityKeyByEntityUuid: Map<ArenaUuid, string | undefined>
-  siblingEntitiesKeysIndexByParentAndDefUuid: Map<string, SiblingEntitiesKeysIndex>
+  // sibling entities (same parent and entity def) indexed by the equality key of their key values
+  siblingEntitiesKeysIndexByParentAndDefUuid: Map<string, NodesEqualityIndex>
 }
 
 export const createEntityKeysCache = (): EntityKeysCache => ({
@@ -41,13 +33,13 @@ export const createEntityKeysCache = (): EntityKeysCache => ({
 const _getKeyDefs = (params: {
   survey: ArenaSurvey
   entityDef: ArenaAnyNodeDef
-  cache?: EntityKeysCache
+  cache: EntityKeysCache
 }): ArenaAnyNodeDef[] => {
   const { survey, entityDef, cache } = params
-  let keyDefs = cache?.keyDefsByEntityDefUuid.get(entityDef.uuid)
+  let keyDefs = cache.keyDefsByEntityDefUuid.get(entityDef.uuid)
   if (!keyDefs) {
     keyDefs = Surveys.getNodeDefKeys({ survey, nodeDef: entityDef })
-    cache?.keyDefsByEntityDefUuid.set(entityDef.uuid, keyDefs)
+    cache.keyDefsByEntityDefUuid.set(entityDef.uuid, keyDefs)
   }
   return keyDefs
 }
@@ -57,13 +49,13 @@ const _getKeyValuesByDefUuid = (params: {
   record: ArenaRecord
   entity: ArenaRecordNode
   keyDefs: ArenaAnyNodeDef[]
-  cache?: EntityKeysCache
+  cache: EntityKeysCache
 }): ArenaDictionary<any> => {
   const { survey, record, entity, keyDefs, cache } = params
-  let keyValues = cache?.keyValuesByEntityUuid.get(entity.uuid)
+  let keyValues = cache.keyValuesByEntityUuid.get(entity.uuid)
   if (!keyValues) {
     keyValues = Records.getEntityKeyValuesByDefUuid(survey, entity, undefined, keyDefs)(record)
-    cache?.keyValuesByEntityUuid.set(entity.uuid, keyValues)
+    cache.keyValuesByEntityUuid.set(entity.uuid, keyValues)
   }
   return keyValues
 }
@@ -116,26 +108,16 @@ const _getSiblingEntitiesKeysIndex = (params: {
   entityDefUuid: ArenaUuid
   keyDefs: ArenaAnyNodeDef[]
   cache: EntityKeysCache
-}): SiblingEntitiesKeysIndex => {
+}): NodesEqualityIndex => {
   const { survey, record, nodeParent, entityDefUuid, keyDefs, cache } = params
   const indexKey = `${nodeParent.uuid}_${entityDefUuid}`
   let index = cache.siblingEntitiesKeysIndexByParentAndDefUuid.get(indexKey)
   if (!index) {
-    index = { entitiesByEqualityKey: new Map(), entitiesWithoutEqualityKey: [] }
-    for (const siblingEntity of Records.getChildren(nodeParent, entityDefUuid)(record)) {
-      const keyValuesByDefUuid = _getKeyValuesByDefUuid({ survey, record, entity: siblingEntity, keyDefs, cache })
-      const equalityKey = _getEqualityKey({ survey, entity: siblingEntity, keyDefs, keyValuesByDefUuid, cache })
-      if (equalityKey === undefined) {
-        index.entitiesWithoutEqualityKey.push(siblingEntity)
-      } else {
-        const entitiesWithSameKey = index.entitiesByEqualityKey.get(equalityKey)
-        if (entitiesWithSameKey) {
-          entitiesWithSameKey.push(siblingEntity)
-        } else {
-          index.entitiesByEqualityKey.set(equalityKey, [siblingEntity])
-        }
-      }
-    }
+    const siblingEntities = Records.getChildren(nodeParent, entityDefUuid)(record)
+    index = createNodesEqualityIndex(siblingEntities, (entity) => {
+      const keyValuesByDefUuid = _getKeyValuesByDefUuid({ survey, record, entity, keyDefs, cache })
+      return _getEqualityKey({ survey, entity, keyDefs, keyValuesByDefUuid, cache })
+    })
     cache.siblingEntitiesKeysIndexByParentAndDefUuid.set(indexKey, index)
   }
   return index
@@ -145,7 +127,7 @@ const _isEntityDuplicate = (params: {
   survey: ArenaSurvey
   record: ArenaRecord
   entity: ArenaRecordNode
-  entityKeysCache?: EntityKeysCache
+  entityKeysCache: EntityKeysCache
 }): boolean => {
   const { survey, entity, record, entityKeysCache: cache } = params
   const nodeParent = Records.getParent(entity)(record)
@@ -159,8 +141,8 @@ const _isEntityDuplicate = (params: {
   // entities with all key values empty are never duplicates (they are reported as missing values)
   if (Object.values(keyValuesByDefUuid).every(Objects.isEmpty)) return false
 
-  const isDuplicateOf = (siblingEntity: ArenaRecordNode): boolean =>
-    !RecordNodes.areEqual(entity, siblingEntity) &&
+  const isSibling = (siblingEntity: ArenaRecordNode): boolean => !RecordNodes.areEqual(entity, siblingEntity)
+  const isEqual = (siblingEntity: ArenaRecordNode): boolean =>
     _areKeyValuesEqual({
       survey,
       keyDefs,
@@ -168,26 +150,15 @@ const _isEntityDuplicate = (params: {
       siblingKeyValuesByDefUuid: _getKeyValuesByDefUuid({ survey, record, entity: siblingEntity, keyDefs, cache }),
     })
 
-  const equalityKey = cache ? _getEqualityKey({ survey, entity, keyDefs, keyValuesByDefUuid, cache }) : undefined
-  if (!cache || equalityKey === undefined) {
+  const entityDefUuid = entity.nodeDefUuid
+  const equalityKey = _getEqualityKey({ survey, entity, keyDefs, keyValuesByDefUuid, cache })
+  if (equalityKey === undefined) {
     // compare the key values with the ones of every sibling entity
-    return Records.getChildren(nodeParent, entity.nodeDefUuid)(record).some(isDuplicateOf)
+    return Records.getChildren(nodeParent, entityDefUuid)(record).some((node) => isSibling(node) && isEqual(node))
   }
   // look up the sibling entities with the same key values in the index (built once for all the siblings)
-  const index = _getSiblingEntitiesKeysIndex({
-    survey,
-    record,
-    nodeParent,
-    entityDefUuid: entity.nodeDefUuid,
-    keyDefs,
-    cache,
-  })
-  return (
-    !!index.entitiesByEqualityKey
-      .get(equalityKey)
-      ?.some((siblingEntity) => !RecordNodes.areEqual(entity, siblingEntity)) ||
-    index.entitiesWithoutEqualityKey.some(isDuplicateOf)
-  )
+  const index = _getSiblingEntitiesKeysIndex({ survey, record, nodeParent, entityDefUuid, keyDefs, cache })
+  return hasDuplicates({ index, equalityKey, isSibling, isEqual })
 }
 
 const isNodeDefToBeValidated = (params: { survey: ArenaSurvey; nodeDef: ArenaAnyNodeDef }): boolean => {
@@ -200,7 +171,7 @@ const isNodeDefToBeValidated = (params: { survey: ArenaSurvey; nodeDef: ArenaAny
 }
 
 const validateAttributeKey =
-  (params: { survey: ArenaSurvey; record: ArenaRecord; nodeDef: ArenaAnyNodeDef; entityKeysCache?: EntityKeysCache }) =>
+  (params: { survey: ArenaSurvey; record: ArenaRecord; nodeDef: ArenaAnyNodeDef; entityKeysCache: EntityKeysCache }) =>
   (_propName: string, node: ArenaRecordNode): Promise<ArenaValidationResult> => {
     const { survey, nodeDef, record, entityKeysCache } = params
 

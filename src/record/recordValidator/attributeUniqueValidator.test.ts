@@ -31,7 +31,11 @@ const validatePlotNum = async (plotNumValues: (number | null)[]) => {
   const record = buildRecord(plotNumValues)
   const nodeDef = Surveys.getNodeDefByName({ survey, name: 'plot_num' })
   const node = TestUtils.getNodeByPath({ survey, record, path: 'cluster.plot[0].plot_num' })
-  return AttributeUniqueValidator.validateAttributeUnique({ survey, record, nodeDef })('value', node)
+  const uniqueAttributesCache = createUniqueAttributesCache()
+  return AttributeUniqueValidator.validateAttributeUnique({ survey, record, nodeDef, uniqueAttributesCache })(
+    'value',
+    node
+  )
 }
 
 describe('AttributeUniqueValidator', () => {
@@ -80,22 +84,6 @@ describe('AttributeUniqueValidator', () => {
       expect(uniqueCheckComparisons.length).toBeLessThanOrEqual(plotsCount)
     } finally {
       isValueEqualSpy.mockRestore()
-    }
-
-    // same result with and without the cache
-    const uniqueAttributesCache = createUniqueAttributesCache()
-    for (const node of plotNumNodes) {
-      const resultWithoutCache = await AttributeUniqueValidator.validateAttributeUnique({ survey, record, nodeDef })(
-        'value',
-        node
-      )
-      const resultWithCache = await AttributeUniqueValidator.validateAttributeUnique({
-        survey,
-        record,
-        nodeDef,
-        uniqueAttributesCache,
-      })('value', node)
-      expect(resultWithCache).toEqual(resultWithoutCache)
     }
   })
 })

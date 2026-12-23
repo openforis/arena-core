@@ -55,11 +55,14 @@ export const nodeBelongsToOwnPage = (params: {
   record: ArenaRecord
 }): boolean => {
   const { node, pageNodeDefUuid, descendantPageUuids, record } = params
-  if (!nodeBelongsToPage({ node, pageNodeDefUuid, record })) return false
-  if (descendantPageUuids.includes(node.nodeDefUuid)) return false
-  return !descendantPageUuids.some((descendantUuid) =>
-    nodeBelongsToPage({ node, pageNodeDefUuid: descendantUuid, record })
-  )
+  // descendant pages are found before the page itself, going up the ancestors
+  let current: ArenaRecordNode | undefined = node
+  while (current) {
+    if (descendantPageUuids.includes(current.nodeDefUuid)) return false
+    if (current.nodeDefUuid === pageNodeDefUuid) return true
+    current = getParent(current)(record)
+  }
+  return false
 }
 
 /**
@@ -125,76 +128,47 @@ const nodeIsUnderEntity = (params: { node: ArenaRecordNode; entityUuid: ArenaUui
   return RecordNodesHierarchy.isDescendantOf(node, entityUuid, record.nodes ?? {})
 }
 
-const getOwnPageFieldValidationFlags = (params: {
-  nodeUuid: ArenaUuid
-  pageNodeDefUuid: ArenaUuid
-  descendantPageUuids: ArenaUuid[]
-  scopeEntityUuid?: ArenaUuid
-  record: ArenaRecord
-  recordValidation: ReturnType<typeof Validations.getValidation>
-}): PageValidationStatus | null => {
-  const { nodeUuid, pageNodeDefUuid, descendantPageUuids, scopeEntityUuid, record, recordValidation } = params
+/**
+ * Aggregates the error/warning flags of the record validation fields accepted by the specified function, which receives:
+ * - the node validated;
+ * - for the children count validations (file min count, inline multiple min/max, etc., keyed as
+ *   `childrenCount_{parentUuid}_{childDefUuid}`), the parent node and the child def uuid.
+ */
+const getValidationStatus = (
+  record: ArenaRecord,
+  isIncluded: (node: ArenaRecordNode, childDefUuid?: ArenaUuid) => boolean
+): PageValidationStatus => {
+  const status: PageValidationStatus = { hasErrors: false, hasWarnings: false }
 
-  if (RecordValidations.isValidationChildrenCountKey(nodeUuid)) {
-    return getOwnPageChildrenCountValidationFlags({
-      childrenCountKey: nodeUuid,
-      pageNodeDefUuid,
-      descendantPageUuids,
-      scopeEntityUuid,
-      record,
-      recordValidation,
-    })
+  for (const [fieldKey, validation] of Object.entries(Validations.getFieldValidations(record.validation))) {
+    // cheap check first: does this field change the status?
+    const hasErrors = !status.hasErrors && Validations.hasErrors(validation)
+    const hasWarnings = !status.hasWarnings && Validations.hasWarnings(validation)
+    if (!hasErrors && !hasWarnings) continue
+
+    let nodeUuid = fieldKey
+    let childDefUuid: ArenaUuid | undefined
+    if (RecordValidations.isValidationChildrenCountKey(fieldKey)) {
+      nodeUuid = RecordValidations.extractValidationChildrenCountKeyParentUuid(fieldKey)
+      childDefUuid = RecordValidations.extractValidationChildrenCountKeyNodeDefUuid(fieldKey)
+      if (!childDefUuid) continue
+    }
+    const node = getNodeByUuid(nodeUuid)(record)
+    if (!node || !isIncluded(node, childDefUuid)) continue
+
+    if (hasErrors) status.hasErrors = true
+    if (hasWarnings) status.hasWarnings = true
+    if (status.hasErrors && status.hasWarnings) break
   }
-
-  const node = getNodeByUuid(nodeUuid)(record)
-  if (!node || !nodeBelongsToOwnPage({ node, pageNodeDefUuid, descendantPageUuids, record })) return null
-  if (scopeEntityUuid && !nodeIsUnderEntity({ node, entityUuid: scopeEntityUuid, record })) return null
-
-  const nodeValidation = RecordValidations.getValidationNode({ nodeUuid })(recordValidation)
-  if (!nodeValidation) return null
-
-  return {
-    hasErrors: Validations.hasErrors(nodeValidation),
-    hasWarnings: Validations.hasWarnings(nodeValidation),
-  }
+  return status
 }
 
 /**
- * Children-count validations (file min count, inline multiple min/max, etc.) are keyed as
- * `childrenCount_{parentUuid}_{childDefUuid}`, not as node UUIDs.
- * Include them when the parent is on this page, but skip counts that refer to descendant
- * page entities (missing sub-page instances should not paint the parent page red).
+ * Min/max counts of page entities belong to the navigation of the nested pages, not to the fields of the parent page
+ * (missing sub-page instances should not paint the parent page red).
  */
-const getOwnPageChildrenCountValidationFlags = (params: {
-  childrenCountKey: string
-  pageNodeDefUuid: ArenaUuid
-  descendantPageUuids: ArenaUuid[]
-  scopeEntityUuid?: ArenaUuid
-  record: ArenaRecord
-  recordValidation: ReturnType<typeof Validations.getValidation>
-}): PageValidationStatus | null => {
-  const { childrenCountKey, pageNodeDefUuid, descendantPageUuids, scopeEntityUuid, record, recordValidation } = params
-  const parentUuid = RecordValidations.extractValidationChildrenCountKeyParentUuid(childrenCountKey)
-  const childDefUuid = RecordValidations.extractValidationChildrenCountKeyNodeDefUuid(childrenCountKey)
-  if (!parentUuid || !childDefUuid) return null
-
-  // Sub-page entity min/max counts belong to navigation of nested pages, not this page's fields.
-  if (descendantPageUuids.includes(childDefUuid)) return null
-
-  const parentNode = getNodeByUuid(parentUuid)(record)
-  if (!parentNode || !nodeBelongsToOwnPage({ node: parentNode, pageNodeDefUuid, descendantPageUuids, record })) {
-    return null
-  }
-  if (scopeEntityUuid && !nodeIsUnderEntity({ node: parentNode, entityUuid: scopeEntityUuid, record })) return null
-
-  const fieldValidation = Validations.getFieldValidation(childrenCountKey)(recordValidation)
-  if (!fieldValidation) return null
-
-  return {
-    hasErrors: Validations.hasErrors(fieldValidation),
-    hasWarnings: Validations.hasWarnings(fieldValidation),
-  }
-}
+const isPageEntityCount = (childDefUuid: ArenaUuid | undefined, pageUuids: ArenaUuid[]): boolean =>
+  !!childDefUuid && pageUuids.includes(childDefUuid)
 
 /**
  * Aggregates error/warning flags for a page.
@@ -208,33 +182,19 @@ export const getPageValidationStatus = (params: {
   scopeEntityUuid?: ArenaUuid
 }): PageValidationStatus => {
   const { pageNodeDefUuid, descendantPageUuids = [], record, scopeEntityUuid } = params
-  const recordValidation = Validations.getValidation(record)
-  const fields = Validations.getFieldValidations(recordValidation)
-  let hasErrors = false
-  let hasWarnings = false
-
-  for (const nodeUuid of Object.keys(fields)) {
-    const flags = getOwnPageFieldValidationFlags({
-      nodeUuid,
-      pageNodeDefUuid,
-      descendantPageUuids,
-      scopeEntityUuid,
-      record,
-      recordValidation,
-    })
-    if (!flags) continue
-    if (flags.hasErrors) hasErrors = true
-    if (flags.hasWarnings) hasWarnings = true
-    if (hasErrors && hasWarnings) break
-  }
-
-  return { hasErrors, hasWarnings }
+  return getValidationStatus(
+    record,
+    (node, childDefUuid) =>
+      !isPageEntityCount(childDefUuid, descendantPageUuids) &&
+      nodeBelongsToOwnPage({ node, pageNodeDefUuid, descendantPageUuids, record }) &&
+      (!scopeEntityUuid || nodeIsUnderEntity({ node, entityUuid: scopeEntityUuid, record }))
+  )
 }
 
-const aggregatePageValidationStatuses = (statuses: PageValidationStatus[]): PageValidationStatus => ({
-  hasErrors: statuses.some((status) => status.hasErrors),
-  hasWarnings: statuses.some((status) => status.hasWarnings),
-})
+const isEntityFilled = (params: { survey: ArenaSurvey; record: ArenaRecord; entity: ArenaRecordNode }): boolean => {
+  const { total, filled } = getEntityCompletionStats(params)
+  return total > 0 && filled === total
+}
 
 /**
  * Validation and completion status for one entity instance and its descendant pages.
@@ -254,24 +214,18 @@ export const getEntitySubtreeStatus = (params: {
   if (!NodeDefs.isEntity(entityDef)) return null
 
   const cycle = params.cycle ?? getCycle(record)
-  const entityPageDef = entityDef as ArenaNodeDefEntity
-  const descendantPageUuids = getDescendantPageNodeDefUuids({ survey, cycle, pageNodeDef: entityPageDef })
-  const pageUuidsToCheck = [entity.nodeDefUuid, ...descendantPageUuids]
-
-  const validationStatuses = pageUuidsToCheck.map((pageNodeDefUuid) => {
-    const pageNodeDef = Surveys.getNodeDefByUuid({ survey, uuid: pageNodeDefUuid }) as ArenaNodeDefEntity
-    const pageDescendantUuids = getDescendantPageNodeDefUuids({ survey, cycle, pageNodeDef })
-    return getPageValidationStatus({
-      pageNodeDefUuid,
-      descendantPageUuids: pageDescendantUuids,
-      record,
-      scopeEntityUuid: entityUuid,
-    })
+  const descendantPageUuids = getDescendantPageNodeDefUuids({
+    survey,
+    cycle,
+    pageNodeDef: entityDef as ArenaNodeDefEntity,
   })
-
-  const { hasErrors, hasWarnings } = aggregatePageValidationStatuses(validationStatuses)
-  const { total, filled } = getEntityCompletionStats({ survey, record, entity })
-  const isComplete = total > 0 && filled === total && !hasErrors && !hasWarnings
+  // every node of the entity belongs to its page or to one of the descendant pages
+  const { hasErrors, hasWarnings } = getValidationStatus(
+    record,
+    (node, childDefUuid) =>
+      !isPageEntityCount(childDefUuid, descendantPageUuids) && nodeIsUnderEntity({ node, entityUuid, record })
+  )
+  const isComplete = !hasErrors && !hasWarnings && isEntityFilled({ survey, record, entity })
 
   return { hasErrors, hasWarnings, isComplete }
 }
@@ -299,15 +253,35 @@ export const getMultiplePageEntitiesStatus = (params: {
     return { hasErrors: false, hasWarnings: false, isComplete: false }
   }
 
-  const instanceStatuses = instances
-    .map((instance) => getEntitySubtreeStatus({ survey, record, entityUuid: instance.uuid, cycle: params.cycle }))
-    .filter((status): status is EntitySubtreeStatus => status !== null)
-
-  return {
-    hasErrors: instanceStatuses.some((status) => status.hasErrors),
-    hasWarnings: instanceStatuses.some((status) => status.hasWarnings),
-    isComplete: instanceStatuses.length > 0 && instanceStatuses.every((status) => status.isComplete),
+  const pageNodeDef = Surveys.getNodeDefByUuid({ survey, uuid: pageNodeDefUuid })
+  if (!NodeDefs.isEntity(pageNodeDef)) {
+    return { hasErrors: false, hasWarnings: false, isComplete: false }
   }
+
+  const cycle = params.cycle ?? getCycle(record)
+  const descendantPageUuids = getDescendantPageNodeDefUuids({
+    survey,
+    cycle,
+    pageNodeDef: pageNodeDef as ArenaNodeDefEntity,
+  })
+  const instanceUuids = new Set(instances.map((instance) => instance.uuid))
+  const isUnderInstance = (node: ArenaRecordNode): boolean => {
+    let current: ArenaRecordNode | undefined = node
+    while (current) {
+      if (instanceUuids.has(current.uuid)) return true
+      current = getParent(current)(record)
+    }
+    return false
+  }
+  // status calculated for all the instances together: checking them one by one would visit all the validations every time
+  const { hasErrors, hasWarnings } = getValidationStatus(
+    record,
+    (node, childDefUuid) => !isPageEntityCount(childDefUuid, descendantPageUuids) && isUnderInstance(node)
+  )
+  const isComplete =
+    !hasErrors && !hasWarnings && instances.every((entity) => isEntityFilled({ survey, record, entity }))
+
+  return { hasErrors, hasWarnings, isComplete }
 }
 
 /**

@@ -200,8 +200,8 @@ const _validateNodeValidations =
 
 const validateAttribute = async (
   params: ArenaAttributeValidatorParams & {
-    entityKeysCache?: EntityKeysCache
-    uniqueAttributesCache?: UniqueAttributesCache
+    entityKeysCache: EntityKeysCache
+    uniqueAttributesCache: UniqueAttributesCache
   }
 ) => {
   const { survey, record, attribute } = params
