@@ -101,15 +101,16 @@ export const getNodeDefDependents = (params: {
   const { survey, nodeDefUuid, dependencyType } = params
   const dependencyGraph = getDependencyGraph(survey)
 
+  if (dependencyType) {
+    // called many times in the record update loops: most of the times there are no dependents
+    const uuids = getDependencies({ graphs: dependencyGraph, type: dependencyType, nodeDefUuid })
+    if (uuids.length === 0) return []
+    return SurveyNodeDefs.findNodeDefsByUuids({ survey, uuids: uuids.length === 1 ? uuids : [...new Set(uuids)] })
+  }
+
   const dependentUuids = new Set<ArenaUuid>()
-
-  const dependencyTypes: SurveyDependencyType[] = dependencyType
-    ? [dependencyType]
-    : Object.values(SurveyDependencyType)
-
-  for (const depType of dependencyTypes) {
-    const dependentUuidsTemp = getDependencies({ graphs: dependencyGraph, type: depType, nodeDefUuid })
-    for (const dependentUuid of dependentUuidsTemp) {
+  for (const type of Object.values(SurveyDependencyType)) {
+    for (const dependentUuid of getDependencies({ graphs: dependencyGraph, type, nodeDefUuid })) {
       dependentUuids.add(dependentUuid)
     }
   }

@@ -13,7 +13,7 @@ import {
 } from '../../nodeDef'
 import { defaultCycle, Surveys } from '../../survey'
 import { ArenaSurvey, SurveyDependencyType } from '../../survey/survey'
-import { Arrays, Queue } from '../../utils'
+import { Queue } from '../../utils'
 import { ArenaRecord, RECORD_STEP_DEFAULT, RecordNodesIndex } from '../record'
 import { RecordStepAnalysisCode } from '../recordStep'
 import { RecordNodesIndexReader } from './recordNodesIndexReader'
@@ -360,6 +360,19 @@ export const findDescendantOrSelf =
     return found
   }
 
+// called for every dependent node def in the record update loops: keep it allocation-free
+const getClosestCommonAncestorDefUuid = (
+  nodeDefA: ArenaAnyNodeDef,
+  nodeDefB: ArenaAnyNodeDef
+): ArenaUuid | undefined => {
+  const ancestorUuidsA = nodeDefA.meta.h
+  const ancestorUuidsB = nodeDefB.meta.h
+  for (let index = ancestorUuidsA.length - 1; index >= 0; index--) {
+    if (ancestorUuidsB.includes(ancestorUuidsA[index])) return ancestorUuidsA[index]
+  }
+  return undefined
+}
+
 const getClosestAncestorNode =
   (
     node: ArenaRecordNode,
@@ -378,7 +391,7 @@ const getClosestAncestorNode =
         : getRoot(record)
     }
     // 1 find common ancestor def
-    const commonAncestorDefUuid = Arrays.last(Arrays.intersection(nodeDef.meta.h, dependentDef.meta.h))
+    const commonAncestorDefUuid = getClosestCommonAncestorDefUuid(nodeDef, dependentDef)
     if (!commonAncestorDefUuid) return undefined
 
     // 2 get ancestor node with common parent def

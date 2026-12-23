@@ -14,6 +14,14 @@ import type { RecordExpressionEvaluationParams } from '../recordNodesUpdater/rec
 
 type ExpressionEvaluateParams = RecordExpressionEvaluationParams
 
+type ApplicableExpressionEvaluateParams = ExpressionEvaluateParams & {
+  nodeCtx: ArenaRecordNode
+  nodeCurrent?: ArenaRecordNode | null
+  expressions: ArenaNodeDefExpression[]
+}
+
+type ExpressionEvaluated = { expression: ArenaNodeDefExpression; value: any }
+
 export class RecordExpressionEvaluator extends JavascriptExpressionEvaluator<ArenaRecordExpressionContext> {
   constructor() {
     super(recordExpressionFunctions, {
@@ -50,61 +58,47 @@ export class RecordExpressionEvaluator extends JavascriptExpressionEvaluator<Are
     return this.evaluate(query, context)
   }
 
-  private async _getApplicableExpressions(
-    params: ExpressionEvaluateParams & {
-      nodeCtx: ArenaRecordNode
-      nodeCurrent?: ArenaRecordNode | null
-      expressions: ArenaNodeDefExpression[]
-      stopAtFirstFound?: boolean
-    }
-  ): Promise<ArenaNodeDefExpression[]> {
-    const { nodeCtx, expressions, stopAtFirstFound = false } = params
-    const applicableExpressions: ArenaNodeDefExpression[] = []
-
-    for (const expression of expressions) {
-      const applyIfExpr = expression.applyIf
-
-      if (
-        Objects.isEmpty(applyIfExpr) ||
-        (await this.evalExpression({ ...params, node: nodeCtx, query: applyIfExpr ?? '' }))
-      ) {
-        applicableExpressions.push(expression)
-
-        if (stopAtFirstFound) {
-          break
-        }
-      }
-    }
-    return applicableExpressions
-  }
-
-  async evalApplicableExpressions(
-    params: ExpressionEvaluateParams & {
-      nodeCtx: ArenaRecordNode
-      nodeCurrent?: ArenaRecordNode | null
-      expressions: ArenaNodeDefExpression[]
-      stopAtFirstFound?: boolean
-    }
-  ): Promise<{ expression: ArenaNodeDefExpression; value: any }[]> {
-    const { nodeCtx } = params
-    const applicableExpressions = await this._getApplicableExpressions(params)
-
-    return Promise.all(
-      applicableExpressions.map(async (expression) => ({
-        expression,
-        value: await this.evalExpression({ ...params, node: nodeCtx, query: expression.expression ?? '' }),
-      }))
+  private async _isExpressionApplicable(
+    params: ApplicableExpressionEvaluateParams,
+    expression: ArenaNodeDefExpression
+  ): Promise<boolean> {
+    const { applyIf } = expression
+    return (
+      Objects.isEmpty(applyIf) || !!(await this.evalExpression({ ...params, node: params.nodeCtx, query: applyIf! }))
     )
   }
 
-  async evalApplicableExpression(
-    params: ExpressionEvaluateParams & {
-      nodeCtx: ArenaRecordNode
-      nodeCurrent?: ArenaRecordNode | null
-      expressions: ArenaNodeDefExpression[]
+  private async _evalApplicableExpression(
+    params: ApplicableExpressionEvaluateParams,
+    expression: ArenaNodeDefExpression
+  ): Promise<ExpressionEvaluated> {
+    const value = await this.evalExpression({ ...params, node: params.nodeCtx, query: expression.expression ?? '' })
+    return { expression, value }
+  }
+
+  async evalApplicableExpressions(
+    params: ApplicableExpressionEvaluateParams & { stopAtFirstFound?: boolean }
+  ): Promise<ExpressionEvaluated[]> {
+    const { expressions, stopAtFirstFound = false } = params
+    const applicableExpressions: ArenaNodeDefExpression[] = []
+    for (const expression of expressions) {
+      if (await this._isExpressionApplicable(params, expression)) {
+        applicableExpressions.push(expression)
+        if (stopAtFirstFound) break
+      }
     }
-  ): Promise<{ expression: ArenaNodeDefExpression; value: any } | null> {
-    const expressionsEvaluated = await this.evalApplicableExpressions({ ...params, stopAtFirstFound: true })
-    return expressionsEvaluated[0] ?? null
+    return Promise.all(applicableExpressions.map((expression) => this._evalApplicableExpression(params, expression)))
+  }
+
+  /**
+   * Evaluates the first applicable expression; returns null if there are none.
+   */
+  async evalApplicableExpression(params: ApplicableExpressionEvaluateParams): Promise<ExpressionEvaluated | null> {
+    for (const expression of params.expressions) {
+      if (await this._isExpressionApplicable(params, expression)) {
+        return this._evalApplicableExpression(params, expression)
+      }
+    }
+    return null
   }
 }
