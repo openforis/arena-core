@@ -134,7 +134,12 @@ const updateDefaultValuesInNodes = async (
   // if there are default value expressions, all dependent nodes should be evaluated, as their default value could change
   if (dependentNodes.length === 0) return
 
-  const evaluateDefaultValue = async (nodeCurrent: ArenaRecordNode | null): Promise<any> => {
+  // non applicable nodes get no default value (they are only reset): their expressions are not evaluated
+  const evaluateDefaultValue = async (
+    nodesToUpdate: ArenaRecordNode[],
+    nodeCurrent: ArenaRecordNode | null
+  ): Promise<any> => {
+    if (!nodesToUpdate.some((node) => Records.isNodeApplicable(node)(updateResult.record))) return null
     try {
       // evaluate applicable default value expression
       const exprEval = await expressionEvaluator.evalApplicableExpression({
@@ -174,12 +179,13 @@ const updateDefaultValuesInNodes = async (
     // "this" refers to each node: evaluate the expressions for every node
     for (const dependentNode of dependentNodes) {
       // sequential: each iteration updates the record
-      const exprValue = await evaluateDefaultValue(dependentNode) // NOSONAR
+      const exprValue = await evaluateDefaultValue([dependentNode], dependentNode) // NOSONAR
       updateNodes([dependentNode], exprValue)
     }
   } else {
     // the same value applies to all the nodes ("this" is the node itself, if the node def is single)
-    const exprValue = await evaluateDefaultValue(NodeDefs.isMultiple(nodeDef) ? null : (dependentNodes[0] ?? null))
+    const nodeCurrent = NodeDefs.isMultiple(nodeDef) ? null : (dependentNodes[0] ?? null)
+    const exprValue = await evaluateDefaultValue(dependentNodes, nodeCurrent)
     updateNodes(dependentNodes, exprValue)
   }
 }

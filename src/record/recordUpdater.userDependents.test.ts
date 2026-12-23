@@ -1,6 +1,7 @@
-import { beforeAll, describe, expect, test } from '@jest/globals'
+import { beforeAll, describe, expect, jest, test } from '@jest/globals'
 
 import { ArenaUser, AuthGroupName, UserFactory } from '../auth'
+import { JavascriptExpressionEvaluator } from '../expression'
 import { RecordNodes } from '../node'
 import { ArenaSurvey, Surveys } from '../survey'
 import { SurveyBuilder, SurveyObjectBuilders } from '../tests/builder/surveyBuilder'
@@ -194,5 +195,86 @@ describe('RecordUpdater - user dependents: dependent nodes and validation', () =
     expect(recordUpdated).toBe(record)
     expect(getRoot(recordUpdated).dateModified).toBe(DATE_MODIFIED)
     expect(recordUpdated.dateModified).toBe(record.dateModified)
+  })
+})
+
+describe('RecordUpdater - user dependents: entity not applicable for the user', () => {
+  const TREES = 5
+  let surveyCompany: ArenaSurvey
+
+  const createUser = (profile: string): ArenaUser =>
+    UserFactory.createInstance({ email: `${profile}@openforis.org`, name: profile, extra: { profile } })
+
+  const getDef = (name: string) => Surveys.getNodeDefByName({ survey: surveyCompany, name })
+
+  const getNodes = (record: ArenaRecord, name: string) => Records.getNodesByDefUuid(getDef(name).uuid)(record)
+
+  beforeAll(async () => {
+    surveyCompany = await new SurveyBuilder(
+      createTestAdminUser(),
+      entityDef(
+        'root_entity',
+        integerDef('identifier').key(),
+        entityDef(
+          'company_data',
+          integerDef('trees_count').readOnly().defaultValue('count(tree)'),
+          entityDef('tree', integerDef('dbh'), integerDef('dbh_double').readOnly().defaultValue('dbh * 2')).multiple()
+        ).applyIf("userProp('profile') == 'company'")
+      )
+    ).build()
+  }, 10000)
+
+  const createRecordAsCompany = async (): Promise<ArenaRecord> => {
+    const user = createUser('company')
+    let { record } = await RecordUpdater.createRootEntity({
+      user,
+      survey: surveyCompany,
+      record: RecordFactory.createInstance({ surveyUuid: surveyCompany.uuid, user }),
+    })
+    const [companyData] = getNodes(record, 'company_data')
+    for (let index = 0; index < TREES; index++) {
+      // sequential: each iteration updates the record
+      ;({ record } = await RecordUpdater.createNodeAndDescendants({
+        user,
+        survey: surveyCompany,
+        record,
+        parentNode: companyData,
+        nodeDef: getDef('tree') as any,
+      })) // NOSONAR
+      const dbh = getNodes(record, 'dbh')[index]
+      ;({ record } = await RecordUpdater.updateAttributeValue({
+        user,
+        survey: surveyCompany,
+        record,
+        attributeUuid: dbh.uuid,
+        value: 10,
+      })) // NOSONAR
+    }
+    return record
+  }
+
+  test('default values of the nodes in it are reset without evaluating their expressions', async () => {
+    const record = await createRecordAsCompany()
+    expect(getNodes(record, 'trees_count')[0].value).toBe(TREES)
+    expect(getNodes(record, 'dbh_double').map((node) => node.value)).toEqual(Array(TREES).fill(20))
+
+    const evaluateSpy = jest.spyOn(JavascriptExpressionEvaluator.prototype, 'evaluate')
+    let recordUpdated: ArenaRecord
+    try {
+      recordUpdated = await RecordUpdater.updateUserDependents({
+        user: createUser('other'),
+        survey: surveyCompany,
+        record,
+      })
+      const evaluatedExpressions = new Set(evaluateSpy.mock.calls.map(([expression]) => expression))
+      expect(evaluatedExpressions.has('count(tree)')).toBe(false)
+      expect(evaluatedExpressions.has('dbh * 2')).toBe(false)
+    } finally {
+      evaluateSpy.mockRestore()
+    }
+
+    expect(RecordNodes.isChildApplicable(getRoot(recordUpdated), getDef('company_data').uuid)).toBe(false)
+    expect(getNodes(recordUpdated, 'trees_count')[0].value).toBeNull()
+    expect(getNodes(recordUpdated, 'dbh_double').map((node) => node.value)).toEqual(Array(TREES).fill(null))
   })
 })
