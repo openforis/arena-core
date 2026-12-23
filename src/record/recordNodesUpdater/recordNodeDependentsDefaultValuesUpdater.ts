@@ -167,6 +167,9 @@ const updateDefaultValuesInNodes = async (
     }
   }
 
+  // non applicable nodes get no default value (they are only reset): their expressions are not evaluated
+  const isApplicable = (node: ArenaRecordNode): boolean => Records.isNodeApplicable(node)(updateResult.record)
+
   const usesThis = expressionsToEvaluate.some(
     (expression) => expressionUsesThis(expression.expression) || expressionUsesThis(expression.applyIf)
   )
@@ -174,12 +177,14 @@ const updateDefaultValuesInNodes = async (
     // "this" refers to each node: evaluate the expressions for every node
     for (const dependentNode of dependentNodes) {
       // sequential: each iteration updates the record
-      const exprValue = await evaluateDefaultValue(dependentNode) // NOSONAR
+      const exprValue = isApplicable(dependentNode) ? await evaluateDefaultValue(dependentNode) : null // NOSONAR
       updateNodes([dependentNode], exprValue)
     }
   } else {
     // the same value applies to all the nodes ("this" is the node itself, if the node def is single)
-    const exprValue = await evaluateDefaultValue(NodeDefs.isMultiple(nodeDef) ? null : (dependentNodes[0] ?? null))
+    const exprValue = dependentNodes.some(isApplicable)
+      ? await evaluateDefaultValue(NodeDefs.isMultiple(nodeDef) ? null : (dependentNodes[0] ?? null))
+      : null
     updateNodes(dependentNodes, exprValue)
   }
 }
