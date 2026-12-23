@@ -7,7 +7,7 @@ import { ArenaNodeDef, ArenaNodeDefCode, ArenaNodeDefEntity, NodeDefType, NodeDe
 import { ArenaCategoryItemProvider } from '../../nodeDefExpressionEvaluator/categoryItemProvider'
 import { ArenaSurvey } from '../../survey'
 import { getNodeDefChildren, getNodeDefEnumerator } from '../../survey/surveys/nodeDefs'
-import { getAncestorCodeAttributes, getCycle } from '../_records/recordGetters'
+import { getAncestorCodeAttributes, getChildren, getCycle } from '../_records/recordGetters'
 import { getEnumeratingCategoryItems } from '../_records/recordUtils'
 import { getEnumeratingItemsAllowedCodes } from './recordEnumeratingItemsExpressionEvaluator'
 import { ArenaRecordExpressionEvaluationContext } from './recordExpressionEvaluationContext'
@@ -50,18 +50,11 @@ export const createEnumeratedEntityNode = async (params: {
   sideEffect?: boolean
 }): Promise<void> => {
   const { user, survey, parentNode, nodeDef, enumeratorDef, categoryItem, updateResult, sideEffect } = params
-
   const { record } = updateResult
 
-  const childUpdateResult = await addNodeAndDescendants({
-    user,
-    survey,
-    record: updateResult.record,
-    parentNode,
-    nodeDef,
-    sideEffect,
-  })
-  const enumeratorNode = Object.values(childUpdateResult.nodes).find((node) => node.nodeDefUuid === enumeratorDef.uuid)
+  const entity = await addNodeAndDescendants({ user, survey, record, parentNode, nodeDef, sideEffect }, updateResult)
+
+  const enumeratorNode = getChildren(entity, enumeratorDef.uuid)(record)[0]
   if (!enumeratorNode) {
     throw new SystemError(SystemErrorKeys.record.enumeratorNodeNotFound, {
       recordUuid: record.uuid,
@@ -72,8 +65,6 @@ export const createEnumeratedEntityNode = async (params: {
   enumeratorNode.value = RecordNodeValues.newCodeValue({ itemUuid: categoryItem.uuid })
   enumeratorNode.meta = { ...enumeratorNode.meta, defaultValueApplied: true }
   enumeratorNode.refData = { categoryItem }
-
-  updateResult.merge(childUpdateResult)
 }
 
 export const createEnumeratedEntityNodes = async (params: {
@@ -115,12 +106,13 @@ export const createEnumeratedEntityNodes = async (params: {
 }
 
 const createChildNodesBasedOnMinCount = async (
-  params: ArenaRecordNodeCreateParams & { updateResult: RecordUpdateResult }
+  params: ArenaRecordNodeCreateParams,
+  updateResult: RecordUpdateResult
 ): Promise<void> => {
-  const { parentNode, nodeDef, updateResult, createMultipleEntities = true } = params
+  const { parentNode, nodeDef, createMultipleEntities = true } = params
 
   if (NodeDefs.isMultipleEntity(nodeDef) && NodeDefs.isEnumerate(nodeDef)) {
-    if (await createEnumeratedEntityNodes({ ...params, parentNode: parentNode! })) {
+    if (await createEnumeratedEntityNodes({ ...params, parentNode: parentNode!, updateResult })) {
       return
     }
   }
@@ -135,30 +127,40 @@ const createChildNodesBasedOnMinCount = async (
   }
   for (let index = 0; index < nodesToInsertCount; index++) {
     // sequential: each iteration updates the record
-    const childUpdateResult = await addNodeAndDescendants({ ...params, record: updateResult.record }) // NOSONAR
-    updateResult.merge(childUpdateResult)
+    await addNodeAndDescendants(params, updateResult) // NOSONAR
   }
 }
 
-export const addDescendants = async (params: ArenaRecordNodeCreateParams): Promise<RecordUpdateResult> => {
+/**
+ * Adds the descendants of a node to the record (writable: sideEffect or record draft, see withRecordDraft)
+ * and to the specified result.
+ */
+export const addDescendants = async (
+  params: ArenaRecordNodeCreateParams,
+  updateResult: RecordUpdateResult
+): Promise<void> => {
   const { survey, record, nodeDef } = params
+  if (!NodeDefs.isEntity(nodeDef)) return
 
-  const updateResult = new RecordUpdateResult({ record })
+  // node defs not in the record cycle have no nodes
+  const childDefs = getNodeDefChildren({ survey, nodeDef }).filter(NodeDefs.isInCycle(getCycle(record)))
 
-  if (NodeDefs.isEntity(nodeDef)) {
-    // node defs not in the record cycle have no nodes
-    const childDefs = getNodeDefChildren({ survey, nodeDef }).filter(NodeDefs.isInCycle(getCycle(record)))
-
-    // Add only child single nodes (it allows to apply default values)
-    for (const childDef of childDefs) {
-      // sequential: each iteration updates the record
-      await createChildNodesBasedOnMinCount({ ...params, updateResult, nodeDef: childDef }) // NOSONAR
-    }
+  // Add only child single nodes (it allows to apply default values)
+  for (const childDef of childDefs) {
+    // sequential: each iteration updates the record
+    await createChildNodesBasedOnMinCount({ ...params, nodeDef: childDef }, updateResult) // NOSONAR
   }
-  return updateResult
 }
 
-export const addNodeAndDescendants = async (params: ArenaRecordNodeCreateParams): Promise<RecordUpdateResult> => {
+/**
+ * Adds a node and its descendants to the record (writable: sideEffect or record draft, see withRecordDraft)
+ * and to the specified result.
+ * @returns The node created.
+ */
+export const addNodeAndDescendants = async (
+  params: ArenaRecordNodeCreateParams,
+  updateResult: RecordUpdateResult
+): Promise<ArenaRecordNode> => {
   const { survey, record, parentNode, nodeDef, sideEffect = false } = params
 
   const node = RecordNodeFactory.createInstance({
@@ -172,18 +174,8 @@ export const addNodeAndDescendants = async (params: ArenaRecordNodeCreateParams)
     const ancestorCodeAttributes = getAncestorCodeAttributes(survey, parentNode, nodeDef as ArenaNodeDefCode)(record)
     node.meta = { ...node.meta, hCode: ancestorCodeAttributes.map((codeAttribute) => codeAttribute.uuid) }
   }
-
-  const updateResult = new RecordUpdateResult({ record })
   updateResult.addNode(node, { sideEffect })
 
-  // Add children if entity
-  if (NodeDefs.isEntity(nodeDef)) {
-    const descendantsUpdateResult = await addDescendants({
-      ...params,
-      record: updateResult.record,
-      parentNode: node,
-    })
-    updateResult.merge(descendantsUpdateResult)
-  }
-  return updateResult
+  await addDescendants({ ...params, parentNode: node }, updateResult)
+  return node
 }

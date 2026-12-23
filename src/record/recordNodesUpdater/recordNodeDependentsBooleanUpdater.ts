@@ -11,6 +11,7 @@ const expressionEvaluator = new RecordExpressionEvaluator()
 
 type UpdateSelfAndDependentsBooleanParams = {
   params: RecordNodeDependentsUpdateParams
+  updateResult: RecordUpdateResult
   dependencyType: SurveyDependencyType
   getExpressions: (nodePointer: ArenaRecordNodePointer) => ArenaNodeDefExpression[]
   getValuePrev: (nodeCtx: ArenaRecordNode, nodeDefUuid: ArenaUuid) => boolean
@@ -25,14 +26,12 @@ type UpdateSelfAndDependentsBooleanParams = {
 
 export const calculateBooleanValueNext = async ({
   params,
-  updateResult,
   nodePointer,
   nodeCtx,
   getExpressions,
   getValuePrev,
 }: {
   params: RecordNodeDependentsUpdateParams
-  updateResult: RecordUpdateResult
   nodePointer: ArenaRecordNodePointer
   nodeCtx: ArenaRecordNode
   getExpressions: (nodePointer: ArenaRecordNodePointer) => ArenaNodeDefExpression[]
@@ -58,9 +57,8 @@ export const calculateBooleanValueNext = async ({
 
   const exprEval = await expressionEvaluator.evalApplicableExpression({
     ...params,
-    record: updateResult.record,
     nodeCtx,
-    nodeCurrent: getNodeCurrent({ record: updateResult.record, nodeCtx, nodeDef: nodeDefNodePointer }),
+    nodeCurrent: getNodeCurrent({ record: params.record, nodeCtx, nodeDef: nodeDefNodePointer }),
     expressions: expressionsToEvaluate,
   })
   return exprEval?.value || false
@@ -68,14 +66,14 @@ export const calculateBooleanValueNext = async ({
 
 export const updateSelfAndDependentsBoolean = async ({
   params,
+  updateResult,
   dependencyType,
   getExpressions,
   getValuePrev,
   assocValue,
   includeNewEntitySelf = true,
-}: UpdateSelfAndDependentsBooleanParams): Promise<RecordUpdateResult> => {
+}: UpdateSelfAndDependentsBooleanParams): Promise<void> => {
   const { survey, record, node, sideEffect = false, dateModified } = params
-  const updateResult = new RecordUpdateResult({ record })
 
   const nodePointersToUpdate = getDependentNodePointersByType({
     survey,
@@ -97,7 +95,7 @@ export const updateSelfAndDependentsBoolean = async ({
     const nodeCtx = updateResult.getNodeByUuid(nodeCtxUuid) ?? nodeCtxNodePointer
 
     const valuePrev = getValuePrev(nodeCtx, nodeDefUuid)
-    const calculateParams = { params, updateResult, nodePointer, nodeCtx, getExpressions, getValuePrev }
+    const calculateParams = { params, nodePointer, nodeCtx, getExpressions, getValuePrev }
     const value = await calculateBooleanValueNext(calculateParams) // NOSONAR
 
     if (value === undefined || valuePrev === value) {
@@ -107,6 +105,4 @@ export const updateSelfAndDependentsBoolean = async ({
     const nodeCtxUpdated = assocValue(nodeCtx, nodeDefUuid, value, { sideEffect, dateModified })
     updateResult.addNode(nodeCtxUpdated, { sideEffect })
   }
-
-  return updateResult
 }

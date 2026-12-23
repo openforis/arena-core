@@ -4,13 +4,13 @@ import { ArenaDictionary } from '../../common'
 import { ArenaRecordNode, ArenaRecordNodesMap } from '../../node'
 import { NodeDefCountType, NodeDefs } from '../../nodeDef'
 import { ArenaSurvey, SurveyDependencyType, Surveys } from '../../survey'
+import { withRecordDraft } from '../_records/recordDraft'
 import {
   getDependentNodePointers,
   getDescendantsOrSelf,
   getNodeByUuid,
   getNodesByDefUuid,
 } from '../_records/recordGetters'
-import { createRecordDraft, releaseRecordDraft } from '../_records/recordUpdater'
 import { RecordNodePointers } from '../nodePointers'
 import { ArenaRecord } from '../record'
 import { updateSelfAndDependentsApplicable } from './recordNodeDependentsApplicableUpdater'
@@ -21,7 +21,7 @@ import { updateSelfAndDependentsEditable } from './recordNodeDependentsEditableU
 import { updateDependentEnumeratedEntities } from './recordNodeDependentsEnumeratedEntitiesUpdater'
 import { updateDependentEnumeratingItemsEntities } from './recordNodeDependentsEnumeratingItemsUpdater'
 import { updateSelfAndDependentsFileNames } from './recordNodeDependentsFileNamesEvaluator'
-import { RecordNodeDependentsUpdateParams } from './recordNodeDependentsUpdateParams'
+import { RecordNodeDependentsUpdateParams, RecordNodeDependentsUpdater } from './recordNodeDependentsUpdateParams'
 import { updateSelfAndDependentsRequired } from './recordNodeDependentsRequiredUpdater'
 import { updateSelfAndDependentsVisible } from './recordNodeDependentsVisibleUpdater'
 import { ArenaRecordNodesUpdateParams } from './recordNodesCreator'
@@ -34,14 +34,12 @@ import { RecordUpdateResult } from './recordUpdateResult'
  */
 const MAX_DEPENDENTS_VISITING_TIMES = 2
 
-type RecordNodeDependentsUpdater = (params: RecordNodeDependentsUpdateParams) => Promise<RecordUpdateResult>
-
 /**
  * Updaters applied (in this order) to every visited node and to its dependents.
  */
 const dependentsUpdaters: RecordNodeDependentsUpdater[] = [
-  (params) => updateDependentsCount({ ...params, countType: NodeDefCountType.min }),
-  (params) => updateDependentsCount({ ...params, countType: NodeDefCountType.max }),
+  (params, updateResult) => updateDependentsCount(params, updateResult, NodeDefCountType.min),
+  (params, updateResult) => updateDependentsCount(params, updateResult, NodeDefCountType.max),
   updateSelfAndDependentsApplicable,
   updateSelfAndDependentsDefaultValues,
   updateSelfAndDependentsEditable,
@@ -137,12 +135,12 @@ const getNodeDatesDependentNodes = (params: {
   return result
 }
 
-const _updateNodesDependents = async (
-  params: ArenaRecordNodesUpdateParams & {
-    nodes: ArenaRecordNodesMap
-    nodesToEvaluate?: ArenaRecordNodesMap
-  }
-): Promise<RecordUpdateResult> => {
+type NodesDependentsUpdateParams = ArenaRecordNodesUpdateParams & {
+  nodes: ArenaRecordNodesMap
+  nodesToEvaluate?: ArenaRecordNodesMap
+}
+
+const _updateNodesDependents = async (params: NodesDependentsUpdateParams): Promise<RecordUpdateResult> => {
   const { survey, record, nodes, nodesToEvaluate, sideEffect = false } = params
   // the same date modified is used for all the nodes modified (it lets the propagation to the ancestors end)
   const dateModified = params.dateModified ?? Dates.nowFormattedForStorage()
@@ -161,13 +159,6 @@ const _updateNodesDependents = async (
   }
 
   const updateResult = new RecordUpdateResult({ record, nodes: initialNodesToVisit })
-
-  const createNodeUpdateParams = (node: ArenaRecordNode): RecordNodeDependentsUpdateParams => ({
-    ...params,
-    dateModified,
-    record: updateResult.record, // updateResult.record changes at every step (when sideEffect=false)
-    node,
-  })
 
   const nodeUuidsToVisit = new Queue(Object.keys(initialNodesToVisit))
 
@@ -212,18 +203,22 @@ const _updateNodesDependents = async (
     const visitedCount = visitedCountByUuid[nodeUuid] ?? 0
 
     if (visitedCount < MAX_DEPENDENTS_VISITING_TIMES) {
-      const nodesUpdatedCurrent: ArenaRecordNodesMap = {}
+      const visitResult = new RecordUpdateResult({ record })
+      const updaterParams: RecordNodeDependentsUpdateParams = {
+        ...params,
+        dateModified,
+        node: updateResult.getNodeByUuid(nodeUuid),
+      }
       for (const dependentsUpdater of dependentsUpdaters) {
         // updaters must run sequentially: each one works on the record (and node) updated by the previous ones
-        const node = updateResult.getNodeByUuid(nodeUuid)
-        const dependentsUpdateResult = await dependentsUpdater(createNodeUpdateParams(node)) // NOSONAR
-        updateResult.merge(dependentsUpdateResult)
-        Object.assign(nodesUpdatedCurrent, dependentsUpdateResult.nodes)
+        updaterParams.node = visitResult.getNodeByUuid(nodeUuid) ?? updaterParams.node
+        await dependentsUpdater(updaterParams, visitResult) // NOSONAR
       }
+      updateResult.merge(visitResult)
 
       // Mark updated nodes to visit
-      nodeUuidsToVisit.enqueueItems(Object.keys(nodesUpdatedCurrent))
-      updateAncestorsOfModifiedNodes(Object.values(nodesUpdatedCurrent))
+      nodeUuidsToVisit.enqueueItems(Object.keys(visitResult.nodes))
+      updateAncestorsOfModifiedNodes(Object.values(visitResult.nodes))
 
       // Mark node as visited
       visitedCountByUuid[nodeUuid] = visitedCount + 1
@@ -239,21 +234,5 @@ const _updateNodesDependents = async (
  * @param params.nodes - Nodes created, updated or deleted.
  * @param params.nodesToEvaluate - Nodes not modified whose dependents must be updated (e.g. the app info dependents).
  */
-export const updateNodesDependents = async (
-  params: ArenaRecordNodesUpdateParams & {
-    nodes: ArenaRecordNodesMap
-    nodesToEvaluate?: ArenaRecordNodesMap
-  }
-): Promise<RecordUpdateResult> => {
-  const { record, sideEffect = false } = params
-  if (sideEffect) {
-    return _updateNodesDependents(params)
-  }
-  // the nodes updated are added to a private copy of the record: the record nodes are copied only once
-  const recordDraft = createRecordDraft(record)
-  try {
-    return await _updateNodesDependents({ ...params, record: recordDraft })
-  } finally {
-    releaseRecordDraft(recordDraft)
-  }
-}
+export const updateNodesDependents = (params: NodesDependentsUpdateParams): Promise<RecordUpdateResult> =>
+  withRecordDraft(params, _updateNodesDependents)

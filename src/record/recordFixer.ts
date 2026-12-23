@@ -2,6 +2,7 @@ import { ArenaRecordNode, ArenaRecordNodesMap, RecordNodeFactory, RecordNodes } 
 import { ArenaNodeDef, ArenaNodeDefCode, NodeDefs, NodeDefType } from '../nodeDef'
 import { ArenaSurvey, Surveys } from '../survey'
 import { Objects } from '../utils'
+import { withRecordDraftSync } from './_records/recordDraft'
 import type { ArenaRecord } from './record'
 import { RecordUpdateResult } from './recordNodesUpdater'
 import { Records } from './records'
@@ -120,13 +121,7 @@ const deleteNodesByDefUuid = (params: { record: ArenaRecord; nodeDefUuid: ArenaU
   return updateResult
 }
 
-/**
- * Fix a record by:
- * - inserting missing single nodes
- * - deleting nodes with non existing node defs
- * - removing status flags (created, deleted, updated) from all nodes
- */
-const fixRecord = (params: { survey: ArenaSurvey; record: ArenaRecord; sideEffect?: boolean }): RecordUpdateResult => {
+const _fixRecord = (params: { survey: ArenaSurvey; record: ArenaRecord; sideEffect?: boolean }): RecordUpdateResult => {
   const { survey, record, sideEffect = false } = params
   const result = new RecordUpdateResult({ record })
 
@@ -166,6 +161,15 @@ const fixRecord = (params: { survey: ArenaSurvey; record: ArenaRecord; sideEffec
   result.merge(missingNodesUpdateResult)
   return result
 }
+
+/**
+ * Fix a record by:
+ * - inserting missing single nodes
+ * - deleting nodes with non existing node defs
+ * - removing status flags (created, deleted, updated) from all nodes
+ */
+const fixRecord = (params: { survey: ArenaSurvey; record: ArenaRecord; sideEffect?: boolean }): RecordUpdateResult =>
+  withRecordDraftSync(params, _fixRecord)
 
 export const RecordFixer = {
   fixRecord,

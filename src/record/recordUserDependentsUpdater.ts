@@ -70,7 +70,7 @@ const updateApplicability = async (params: UpdateParams): Promise<void> => {
     const nodeCtx = updateResult.getNodeByUuid(parentNode.uuid) ?? parentNode
     // sequential: each iteration updates the record
     await updateNodePointerApplicability({
-      params: { ...params, record: updateResult.record, node: nodeCtx },
+      params: { ...params, node: nodeCtx },
       updateResult,
       nodePointer: { nodeCtx, nodeDef },
       recordUpdateOptions: { sideEffect },
@@ -83,13 +83,11 @@ const updateBooleanState = async (params: UpdateParams & { booleanState: Boolean
   const { getExpressions, getValuePrev, assocValue } = booleanState
   if (!usesUserDependentFunctions(getExpressions(nodeDef))) return
 
-  // nodes added to the record all together: adding them one by one would copy the record nodes at every node
   const nodesUpdated: ArenaRecordNodesMap = {}
   for (const parentNode of parentNodes) {
     const nodeCtx = updateResult.getNodeByUuid(parentNode.uuid) ?? parentNode
     const value = await calculateBooleanValueNext({
       params: { ...params, node: nodeCtx },
-      updateResult,
       nodePointer: { nodeCtx, nodeDef },
       nodeCtx,
       getExpressions: (nodePointer) => getExpressions(nodePointer.nodeDef),
@@ -113,6 +111,7 @@ const updateBooleanState = async (params: UpdateParams & { booleanState: Boolean
  * whose expressions use the user dependent functions (userEmail, userIsRecordOwner, userName, userProp),
  * storing them in the parent nodes meta. The returned nodes (nodes updated, their descendants and the attributes
  * with user dependent default values) must be evaluated with RecordNodesUpdater.updateNodesDependents and validated.
+ * The record must be writable (sideEffect or record draft, see withRecordDraft).
  */
 export const updateUserDependentStates = async (params: ArenaRecordNodesUpdateParams): Promise<RecordUpdateResult> => {
   const { survey } = params

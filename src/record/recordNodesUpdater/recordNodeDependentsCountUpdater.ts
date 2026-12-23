@@ -10,13 +10,11 @@ import { RecordUpdateResult } from './recordUpdateResult'
 const expressionEvaluator = new RecordExpressionEvaluator()
 
 export const updateDependentsCount = async (
-  params: RecordNodeDependentsUpdateParams & {
-    countType: NodeDefCountType
-  }
-): Promise<RecordUpdateResult> => {
-  const { survey, record, node, countType, sideEffect = false, dateModified } = params
-
-  const updateResult = new RecordUpdateResult({ record })
+  params: RecordNodeDependentsUpdateParams,
+  updateResult: RecordUpdateResult,
+  countType: NodeDefCountType
+): Promise<void> => {
+  const { survey, record, node, sideEffect = false, dateModified } = params
 
   const recordUpdateOptions = { sideEffect }
 
@@ -41,7 +39,6 @@ export const updateDependentsCount = async (
 
     const evaluateParams = {
       ...params,
-      record: updateResult.record,
       nodeCtx,
       // count expressions are defined on multiple node defs: "this" is not determined
       nodeCurrent: null,
@@ -74,5 +71,4 @@ export const updateDependentsCount = async (
       updateResult.addNode(nodeCtxUpdated, recordUpdateOptions)
     }
   }
-  return updateResult
 }

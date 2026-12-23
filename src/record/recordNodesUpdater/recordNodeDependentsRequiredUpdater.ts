@@ -36,11 +36,10 @@ export const evaluateRequiredIf = async (
  * Updates the "required if" flags (parent node meta `cReq`) of the node itself (if attribute) and of its dependents.
  */
 export const updateSelfAndDependentsRequired = async (
-  params: RecordNodeDependentsUpdateParams
-): Promise<RecordUpdateResult> => {
+  params: RecordNodeDependentsUpdateParams,
+  updateResult: RecordUpdateResult
+): Promise<void> => {
   const { survey, record, node, sideEffect = false, dateModified } = params
-  const updateResult = new RecordUpdateResult({ record })
-
   const nodePointersToUpdate = getDependentNodePointersByType({
     survey,
     record,
@@ -54,14 +53,12 @@ export const updateSelfAndDependentsRequired = async (
   for (const { nodeCtx: nodeCtxNodePointer, nodeDef } of nodePointersToUpdate) {
     const nodeCtx = updateResult.getNodeByUuid(nodeCtxNodePointer.uuid) ?? nodeCtxNodePointer
     const valuePrev = RecordNodes.isChildRequired(nodeCtx, nodeDef.uuid)
-    // NOSONAR: sequential evaluation needed (see note above)
-    const value = await evaluateRequiredIf({ ...params, record: updateResult.record, nodeCtx, nodeDef }) // NOSONAR
+    const value = await evaluateRequiredIf({ ...params, nodeCtx, nodeDef }) // NOSONAR
     if (valuePrev === value) continue
 
     const nodeCtxUpdated = RecordNodes.assocChildRequired(nodeCtx, nodeDef.uuid, value, { sideEffect, dateModified })
     updateResult.addNode(nodeCtxUpdated, { sideEffect })
   }
-  return updateResult
 }
 
 const updateNodeDefRequiredFlags = async (
