@@ -15,6 +15,11 @@ export class RecordUpdateResult {
    * to be persisted, but not to be validated again.
    */
   dateModifiedOnlyNodeUuids: Set<ArenaUuid>
+  /**
+   * Uuids of the nodes added only because the applicability of an ancestor changed (their value is unchanged):
+   * only their own default value and their validation are updated again, not their dependents.
+   */
+  applicabilityOnlyNodeUuids: Set<ArenaUuid>
   validation?: ArenaValidation
 
   constructor(params: {
@@ -22,6 +27,7 @@ export class RecordUpdateResult {
     nodes?: ArenaRecordNodesMap
     nodesDeleted?: ArenaRecordNodesMap
     clearedDefUuids?: Set<ArenaUuid>
+    applicabilityOnlyNodeUuids?: Set<ArenaUuid>
     validation?: ArenaValidation
   }) {
     this.record = params.record
@@ -29,6 +35,7 @@ export class RecordUpdateResult {
     this.nodesDeleted = params.nodesDeleted ?? {}
     this.clearedDefUuids = params.clearedDefUuids ?? new Set<ArenaUuid>()
     this.dateModifiedOnlyNodeUuids = new Set<ArenaUuid>()
+    this.applicabilityOnlyNodeUuids = new Set<ArenaUuid>(params.applicabilityOnlyNodeUuids)
     this.validation = params.validation
   }
 
@@ -46,6 +53,18 @@ export class RecordUpdateResult {
     this.record = addNodes(nodes, options)(this.record)
   }
 
+  /**
+   * Marks the nodes as added only because the applicability of an ancestor changed (see applicabilityOnlyNodeUuids),
+   * unless they are in this result already for another reason. To be called before adding them.
+   */
+  addApplicabilityOnlyNodeUuids(nodeUuids: ArenaUuid[]) {
+    for (const nodeUuid of nodeUuids) {
+      if (!this.nodes[nodeUuid]) {
+        this.applicabilityOnlyNodeUuids.add(nodeUuid)
+      }
+    }
+  }
+
   addClearedDefUuid(nodeDefUuid: ArenaUuid) {
     this.clearedDefUuids.add(nodeDefUuid)
   }
@@ -59,6 +78,14 @@ export class RecordUpdateResult {
    * @returns {RecordUpdateResult} - The updated object.
    */
   merge(recordUpdateResult: RecordUpdateResult): this {
+    for (const nodeUuid of Object.keys(recordUpdateResult.nodes)) {
+      if (!recordUpdateResult.applicabilityOnlyNodeUuids.has(nodeUuid)) {
+        // node updated in the merged result: its dependents must be updated too
+        this.applicabilityOnlyNodeUuids.delete(nodeUuid)
+      } else if (!this.nodes[nodeUuid]) {
+        this.applicabilityOnlyNodeUuids.add(nodeUuid)
+      }
+    }
     this.record = recordUpdateResult.record
     Object.assign(this.nodes, recordUpdateResult.nodes)
     Object.assign(this.nodesDeleted, recordUpdateResult.nodesDeleted)

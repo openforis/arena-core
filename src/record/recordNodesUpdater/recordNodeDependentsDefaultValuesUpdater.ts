@@ -190,17 +190,10 @@ const updateDefaultValuesInNodes = async (
   }
 }
 
-export const updateSelfAndDependentsDefaultValues = async (
-  params: RecordNodeDependentsUpdateParams,
-  updateResult: RecordUpdateResult
-): Promise<void> => {
-  const { survey, record, node } = params
-
-  // 1. get dependent node pointers
-
-  // filter nodes to update including itself and (attributes with empty values or with default values applied)
-  // therefore attributes with user defined values are excluded
-  const nodePointersFilterFn = (nodePointer: ArenaRecordNodePointer): boolean => {
+// attributes with empty values or with default values applied (attributes with user defined values are excluded)
+const isDefaultValueUpdatable =
+  (survey: ArenaSurvey, record: ArenaRecord) =>
+  (nodePointer: ArenaRecordNodePointer): boolean => {
     const { nodeCtx, nodeDef } = nodePointer
     if (!NodeDefs.isAttribute(nodeDef)) return false
 
@@ -213,6 +206,33 @@ export const updateSelfAndDependentsDefaultValues = async (
         canApplyDefaultValue({ record, node: referencedNode, nodeDef })
     )
   }
+
+/**
+ * Applies or resets the default value of the node itself, without updating its dependents
+ * (e.g. when only the applicability of an ancestor changed).
+ */
+export const updateSelfDefaultValue = async (
+  params: RecordNodeDependentsUpdateParams,
+  updateResult: RecordUpdateResult
+): Promise<void> => {
+  const { survey, record, node } = params
+  const parentNode = Records.getParent(node)(record)
+  if (!parentNode) return
+
+  const nodePointer = { nodeCtx: parentNode, nodeDef: Surveys.getNodeDefByUuid({ survey, uuid: node.nodeDefUuid }) }
+  if (isDefaultValueUpdatable(survey, record)(nodePointer)) {
+    await updateDefaultValuesInNodes(params, nodePointer, updateResult)
+  }
+}
+
+export const updateSelfAndDependentsDefaultValues = async (
+  params: RecordNodeDependentsUpdateParams,
+  updateResult: RecordUpdateResult
+): Promise<void> => {
+  const { survey, record, node } = params
+
+  // 1. get dependent node pointers (including itself) whose default value can be updated
+  const nodePointersFilterFn = isDefaultValueUpdatable(survey, record)
 
   const nodePointersToUpdate = Records.getDependentNodePointers(
     survey,

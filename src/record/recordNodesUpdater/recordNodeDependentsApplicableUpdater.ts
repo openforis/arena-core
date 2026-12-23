@@ -1,3 +1,4 @@
+import { ArenaUuid } from '../../common'
 import { ArenaRecordNode, ArenaRecordNodePointer, RecordNodes, ArenaRecordNodesMap } from '../../node'
 import { ArenaNodeDefEntity, NodeDefs } from '../../nodeDef'
 import { Surveys } from '../../survey'
@@ -57,6 +58,8 @@ const updateDescendantsApplicability = ({
   let userValuesCleared = false
 
   const nodesUpdated: ArenaRecordNodesMap = {}
+  // nodes whose value is not cleared: their dependents don't change
+  const applicabilityOnlyNodeUuids: ArenaUuid[] = []
 
   Records.visitDescendantsAndSelf(nodeCtxChild, (nodeDescendant): boolean => {
     const nodeDescendantCleared = clearNonApplicableValues && !applicable && RecordNodes.isValueNotBlank(nodeDescendant)
@@ -70,6 +73,9 @@ const updateDescendantsApplicability = ({
       ? RecordNodes.assocValue(nodeDescendant, null, { sideEffect, dateModified })
       : nodeDescendant
     nodesUpdated[nodeDescendantUpdated.uuid] = nodeDescendantUpdated
+    if (!nodeDescendantCleared) {
+      applicabilityOnlyNodeUuids.push(nodeDescendant.uuid)
+    }
     if (userValueCleared) {
       updateResult.addClearedDefUuid(nodeDescendant.nodeDefUuid)
       userValuesCleared = true
@@ -77,6 +83,7 @@ const updateDescendantsApplicability = ({
     return false
   })(updateResult.record)
 
+  updateResult.addApplicabilityOnlyNodeUuids(applicabilityOnlyNodeUuids)
   updateResult.addNodes(nodesUpdated, recordUpdateOptions)
 
   // if a multiple entity became not applicable and it's empty, delete it instead of just marking descendants as not applicable
