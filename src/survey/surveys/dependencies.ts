@@ -28,7 +28,7 @@ const functionNamesByBooleanDependencyType: { [key: string]: string[] } = {
 }
 
 // sorted: dependents of every type are returned in the order of the types in the graph
-const dependencyTypesSorted = Object.values(SurveyDependencyType).sort()
+const dependencyTypesSorted = Object.values(SurveyDependencyType).sort((typeA, typeB) => typeA.localeCompare(typeB))
 
 const newDependencyGraph = (): ArenaSurveyDependencyGraph =>
   Object.fromEntries(dependencyTypesSorted.map((type) => [type, {}])) as ArenaSurveyDependencyGraph
@@ -115,8 +115,9 @@ const addDependency = (params: {
 }): void => {
   const { graph, type, nodeDefUuid, nodeDefDepUuid } = params
   // graphs built by previous versions could miss a dependency type
-  const dependencies = (graph[type] ??= {})
-  const dependentUuids = (dependencies[nodeDefUuid] ??= []) as ArenaUuid[]
+  graph[type] ??= {}
+  graph[type][nodeDefUuid] ??= []
+  const dependentUuids = graph[type][nodeDefUuid] as ArenaUuid[]
   // dependencies of a node def can be added again (e.g. when it is updated): keep each dependent only once
   if (!dependentUuids.includes(nodeDefDepUuid)) dependentUuids.push(nodeDefDepUuid)
 }
@@ -167,8 +168,9 @@ const addExpressionsDependencies = async (params: {
   const calledFunctionNames = new Set(expressionStrings.flatMap((expression) => [...findFunctionCallNames(expression)]))
   for (const [booleanDependencyType, functionNames] of Object.entries(functionNamesByBooleanDependencyType)) {
     if (functionNames.some((functionName) => calledFunctionNames.has(functionName))) {
-      const dependencies = (graph[booleanDependencyType as SurveyDependencyType] ??= {})
-      dependencies[nodeDef.uuid] = true
+      const type = booleanDependencyType as SurveyDependencyType
+      graph[type] ??= {}
+      graph[type][nodeDef.uuid] = true
     }
   }
 }

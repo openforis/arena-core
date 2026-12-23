@@ -129,38 +129,46 @@ const nodeIsUnderEntity = (params: { node: ArenaRecordNode; entityUuid: ArenaUui
 }
 
 /**
- * Aggregates the error/warning flags of the record validation fields accepted by the specified function, which receives:
- * - the node validated;
- * - for the children count validations (file min count, inline multiple min/max, etc., keyed as
- *   `childrenCount_{parentUuid}_{childDefUuid}`), the parent node and the child def uuid.
+ * Node a record validation field refers to. Fields of the children count validations (file min count, inline multiple
+ * min/max, etc.) are keyed as `childrenCount_{parentUuid}_{childDefUuid}`: they refer to the parent node.
+ */
+const getValidationFieldNode = (
+  record: ArenaRecord,
+  fieldKey: string
+): { node?: ArenaRecordNode; childDefUuid?: ArenaUuid } => {
+  if (!RecordValidations.isValidationChildrenCountKey(fieldKey)) return { node: getNodeByUuid(fieldKey)(record) }
+
+  const childDefUuid = RecordValidations.extractValidationChildrenCountKeyNodeDefUuid(fieldKey)
+  if (!childDefUuid) return {}
+  const parentUuid = RecordValidations.extractValidationChildrenCountKeyParentUuid(fieldKey)
+  return { node: getNodeByUuid(parentUuid)(record), childDefUuid }
+}
+
+/**
+ * Aggregates the error/warning flags of the record validation fields accepted by the specified function,
+ * which receives the node validated or, for the children count validations, the parent node and the child def uuid.
  */
 const getValidationStatus = (
   record: ArenaRecord,
   isIncluded: (node: ArenaRecordNode, childDefUuid?: ArenaUuid) => boolean
 ): PageValidationStatus => {
-  const status: PageValidationStatus = { hasErrors: false, hasWarnings: false }
+  let hasErrors = false
+  let hasWarnings = false
 
   for (const [fieldKey, validation] of Object.entries(Validations.getFieldValidations(record.validation))) {
+    if (hasErrors && hasWarnings) break
     // cheap check first: does this field change the status?
-    const hasErrors = !status.hasErrors && Validations.hasErrors(validation)
-    const hasWarnings = !status.hasWarnings && Validations.hasWarnings(validation)
-    if (!hasErrors && !hasWarnings) continue
+    const addsErrors: boolean = !hasErrors && Validations.hasErrors(validation)
+    const addsWarnings: boolean = !hasWarnings && Validations.hasWarnings(validation)
+    if (!addsErrors && !addsWarnings) continue
 
-    let nodeUuid = fieldKey
-    let childDefUuid: ArenaUuid | undefined
-    if (RecordValidations.isValidationChildrenCountKey(fieldKey)) {
-      nodeUuid = RecordValidations.extractValidationChildrenCountKeyParentUuid(fieldKey)
-      childDefUuid = RecordValidations.extractValidationChildrenCountKeyNodeDefUuid(fieldKey)
-      if (!childDefUuid) continue
+    const { node, childDefUuid } = getValidationFieldNode(record, fieldKey)
+    if (node && isIncluded(node, childDefUuid)) {
+      hasErrors = hasErrors || addsErrors
+      hasWarnings = hasWarnings || addsWarnings
     }
-    const node = getNodeByUuid(nodeUuid)(record)
-    if (!node || !isIncluded(node, childDefUuid)) continue
-
-    if (hasErrors) status.hasErrors = true
-    if (hasWarnings) status.hasWarnings = true
-    if (status.hasErrors && status.hasWarnings) break
   }
-  return status
+  return { hasErrors, hasWarnings }
 }
 
 /**

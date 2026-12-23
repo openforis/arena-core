@@ -179,6 +179,7 @@ The codebase follows a hierarchical domain model centered around surveys and dat
 - Test files: `*.test.ts` or `*.spec.ts` in `src/`
 - Test builders available: `SurveyBuilder`, `RecordBuilder` in `src/tests/builder/`
 - Use builders to create test fixtures rather than manual object construction
+- Performance regressions are guarded by tests that count the work done (record copies, nodes read, validations visited: `src/record/record.performance.test.ts`, `countWork` in `src/tests/workCounter.ts`), not the time elapsed
 - Builder exports: `SurveyObjectBuilders` (for survey structure) and `RecordNodeBuilders` (for record data)
 
 ## Linting Rules

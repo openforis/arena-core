@@ -28,8 +28,9 @@ const getHierarchyCode = (node: ArenaRecordNode): readonly ArenaUuid[] => node.m
 
 type IndexContainer = { [key: string]: any }
 
+// Object.keys would create an array with all the keys (e.g. all the nodes with the same node def)
 const _hasNoKeys = (container: IndexContainer): boolean => {
-  for (const _key in container) return false
+  for (const _key in container) return false // NOSONAR
   return true
 }
 
