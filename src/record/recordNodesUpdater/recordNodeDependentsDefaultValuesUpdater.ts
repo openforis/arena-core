@@ -4,7 +4,6 @@ import { ArenaNodeDef, NodeDefs } from '../../nodeDef'
 import { Surveys } from '../../survey'
 import { ArenaSurvey, SurveyDependencyType } from '../../survey/survey'
 import { Dates, Objects } from '../../utils'
-import { RecordNodePointers } from '../nodePointers'
 import { ArenaRecord } from '../record'
 import { RecordExpressionEvaluator } from '../recordExpressionEvaluator'
 import { Records } from '../records'
@@ -93,20 +92,17 @@ const updateDefaultValueInNode = (params: {
 }
 
 const updateDefaultValuesInNodes = async (
-  params: RecordNodeDependentsUpdateParams & {
-    nodePointer: ArenaRecordNodePointer
-    updateResult: RecordUpdateResult
-  }
+  params: RecordNodeDependentsUpdateParams,
+  nodePointer: ArenaRecordNodePointer,
+  updateResult: RecordUpdateResult
 ): Promise<void> => {
-  const { survey, nodePointer, updateResult, timezoneOffset, categoryItemProvider, sideEffect = false } = params
+  const { survey, record, timezoneOffset, categoryItemProvider, sideEffect = false } = params
 
   const { nodeCtx, nodeDef } = nodePointer
 
   if (nodeCtx.deleted || isAppInfoMissing({ survey, appInfo: params.appInfo, nodeDef })) return
 
-  const { record } = updateResult
-
-  const dependentNodes = RecordNodePointers.getNodesFromNodePointers({ record, nodePointers: [nodePointer] })
+  const dependentNodes = Records.getChildren(nodeCtx, nodeDef.uuid)(record)
   const expressionsToEvaluate = NodeDefs.getDefaultValues(nodeDef)
 
   const updateNodes = (nodesToUpdate: ArenaRecordNode[], exprValue: any): void => {
@@ -143,7 +139,6 @@ const updateDefaultValuesInNodes = async (
       // evaluate applicable default value expression
       const exprEval = await expressionEvaluator.evalApplicableExpression({
         ...params,
-        record,
         nodeCtx,
         nodeCurrent,
         expressions: expressionsToEvaluate,
@@ -190,28 +185,26 @@ const updateDefaultValuesInNodes = async (
 }
 
 export const updateSelfAndDependentsDefaultValues = async (
-  params: RecordNodeDependentsUpdateParams
-): Promise<RecordUpdateResult> => {
-  const { survey, record, node, sideEffect = false } = params
-
-  const updateResult = new RecordUpdateResult({ record })
+  params: RecordNodeDependentsUpdateParams,
+  updateResult: RecordUpdateResult
+): Promise<void> => {
+  const { survey, record, node } = params
 
   // 1. get dependent node pointers
 
   // filter nodes to update including itself and (attributes with empty values or with default values applied)
   // therefore attributes with user defined values are excluded
   const nodePointersFilterFn = (nodePointer: ArenaRecordNodePointer): boolean => {
-    const { nodeDef } = nodePointer
+    const { nodeCtx, nodeDef } = nodePointer
     if (!NodeDefs.isAttribute(nodeDef)) return false
 
-    const referencedNodes = RecordNodePointers.getNodesFromNodePointers({
-      record: updateResult.record,
-      nodePointers: [nodePointer],
-    })
-    return referencedNodes.some(
+    return Records.getChildren(
+      nodeCtx,
+      nodeDef.uuid
+    )(record).some(
       (referencedNode) =>
-        shouldResetDefaultValue({ survey, record: updateResult.record, node: referencedNode }) ||
-        canApplyDefaultValue({ record: updateResult.record, node: referencedNode, nodeDef })
+        shouldResetDefaultValue({ survey, record, node: referencedNode }) ||
+        canApplyDefaultValue({ record, node: referencedNode, nodeDef })
     )
   }
 
@@ -226,7 +219,6 @@ export const updateSelfAndDependentsDefaultValues = async (
   // 2. update expr to node and dependent nodes
   for (const nodePointer of nodePointersToUpdate) {
     // sequential: each iteration updates the record
-    await updateDefaultValuesInNodes({ ...params, nodePointer, updateResult, sideEffect }) // NOSONAR
+    await updateDefaultValuesInNodes(params, nodePointer, updateResult) // NOSONAR
   }
-  return updateResult
 }

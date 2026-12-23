@@ -131,11 +131,10 @@ export const syncEnumeratingItemsEntities = async (
 }
 
 export const updateDependentEnumeratingItemsEntities = async (
-  params: RecordNodeDependentsUpdateParams
-): Promise<RecordUpdateResult> => {
+  params: RecordNodeDependentsUpdateParams,
+  updateResult: RecordUpdateResult
+): Promise<void> => {
   const { survey, record, node } = params
-
-  const updateResult = new RecordUpdateResult({ record })
 
   const nodePointers = getEnumeratingItemsNodePointers({ survey, record, node })
 
@@ -150,6 +149,4 @@ export const updateDependentEnumeratingItemsEntities = async (
     // sequential: each iteration updates the record
     await syncEnumeratingItemsEntities({ ...params, parentNode, entityDef, updateResult }) // NOSONAR
   }
-
-  return updateResult
 }

@@ -29,7 +29,6 @@ const extractNodePointersToUpdate = (params: { survey: ArenaSurvey; record: Aren
 
 const calculateApplicableNext = (params: {
   params: RecordNodeDependentsUpdateParams
-  updateResult: RecordUpdateResult
   nodePointer: ArenaRecordNodePointer
   nodeCtx: ArenaRecordNode
 }): Promise<boolean | undefined> =>
@@ -57,8 +56,6 @@ const updateDescendantsApplicability = ({
   // only values entered by the user are reported as cleared (they need a confirmation)
   let userValuesCleared = false
 
-  // nodes added to the record all together: adding them one by one would copy the record nodes at every node
-  // (when sideEffect is false)
   const nodesUpdated: ArenaRecordNodesMap = {}
 
   Records.visitDescendantsAndSelf(nodeCtxChild, (nodeDescendant): boolean => {
@@ -116,10 +113,8 @@ const createMissingApplicableMultipleEntities = async ({
   const missingCount = Math.max(0, minCount - existingChildren.length)
 
   for (let index = 0; index < missingCount; index++) {
-    const createParams = { ...params, record: updateResult.record, parentNode, nodeDef }
     // create nodes sequentially: every iteration works on the record updated by the previous one
-    const childUpdateResult = await addNodeAndDescendants(createParams) // NOSONAR
-    updateResult.merge(childUpdateResult)
+    await addNodeAndDescendants({ ...params, parentNode, nodeDef }, updateResult) // NOSONAR
   }
 }
 
@@ -148,7 +143,6 @@ export const updateNodePointerApplicability = async ({
   const applicablePrev = RecordNodes.isChildApplicable(nodeCtx, nodeDefUuid)
   const applicable = await calculateApplicableNext({
     params,
-    updateResult,
     nodePointer,
     nodeCtx,
   })
@@ -211,11 +205,10 @@ export const updateNodePointerApplicability = async ({
 }
 
 export const updateSelfAndDependentsApplicable = async (
-  params: RecordNodeDependentsUpdateParams
-): Promise<RecordUpdateResult> => {
+  params: RecordNodeDependentsUpdateParams,
+  updateResult: RecordUpdateResult
+): Promise<void> => {
   const { survey, record, node, sideEffect = false } = params
-
-  const updateResult = new RecordUpdateResult({ record })
 
   const recordUpdateOptions: ArenaRecordUpdateOptions = { sideEffect }
 
@@ -227,5 +220,4 @@ export const updateSelfAndDependentsApplicable = async (
   for (const nodePointer of nodePointersToUpdate) {
     await updateNodePointerApplicability({ params, updateResult, nodePointer, recordUpdateOptions }) // NOSONAR
   }
-  return updateResult
 }

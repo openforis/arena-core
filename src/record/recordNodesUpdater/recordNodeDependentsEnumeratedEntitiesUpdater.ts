@@ -98,23 +98,22 @@ export const createOrDeleteEnumeratedEntities = async (
 }
 
 export const updateDependentEnumeratedEntities = async (
-  params: RecordNodeDependentsUpdateParams
-): Promise<RecordUpdateResult> => {
+  params: RecordNodeDependentsUpdateParams,
+  updateResult: RecordUpdateResult
+): Promise<void> => {
   const { survey, record, node } = params
 
-  const updateResult = new RecordUpdateResult({ record })
-
   // the ancestor of a deleted node is no longer in the record: its enumerated entities are deleted with it
-  if (node.deleted) return updateResult
+  if (node.deleted) return
 
   // 1. get dependent enumerated entities
   const { nodeDefUuid } = node
   const nodeDef = Surveys.getNodeDefByUuid({ survey, uuid: nodeDefUuid })
-  if (nodeDef.type !== NodeDefType.code) return updateResult
+  if (nodeDef.type !== NodeDefType.code) return
   const codeDef = nodeDef as ArenaNodeDefCode
 
   const dependentEnumeratedEntityDefs = Surveys.getDependentEnumeratedEntityDefs({ survey, nodeDef: codeDef })
-  if (dependentEnumeratedEntityDefs.length === 0) return updateResult
+  if (dependentEnumeratedEntityDefs.length === 0) return
 
   const ancestorMultipleEntityDef = Surveys.getNodeDefAncestorMultipleEntity({ survey, nodeDef })!
   const ancestorMultipleEntity = getAncestor(node, ancestorMultipleEntityDef.uuid)(record)!
@@ -124,5 +123,4 @@ export const updateDependentEnumeratedEntities = async (
     // sequential: each iteration updates the record
     await createOrDeleteEnumeratedEntities({ ...params, entityDef, parentNode: ancestorMultipleEntity, updateResult }) // NOSONAR
   }
-  return updateResult
 }

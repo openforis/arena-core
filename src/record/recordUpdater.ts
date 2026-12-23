@@ -5,6 +5,7 @@ import { ArenaSurvey, SurveyDependencyType, Surveys } from '../survey'
 import { Dates, Objects } from '../utils'
 import { Validations } from '../validation/validations'
 import { RecordNodePointers } from './nodePointers'
+import { withRecordDraft } from './_records/recordDraft'
 import { ArenaRecord } from './record'
 import { RecordNodesUpdater, RecordUpdateResult } from './recordNodesUpdater'
 import { ArenaRecordNodeCreateParams, ArenaRecordNodesUpdateParams } from './recordNodesUpdater/recordNodesCreator'
@@ -48,23 +49,19 @@ const getDependentValidationNodePointers = (params: {
  * stores the app info in the record (info.modifiedWith) and returns the nodes whose expressions use the app info functions,
  * so they will be evaluated again.
  */
-const _updateAppInfo = (
-  params: ArenaRecordNodesUpdateParams
-): { record: ArenaRecord; appInfoDependentNodes: ArenaRecordNodesMap } => {
-  const { survey, record, appInfo, sideEffect = false } = params
-  if (!appInfo || !Records.isAppInfoChanged(appInfo)(record)) {
-    return { record, appInfoDependentNodes: {} }
-  }
-  const recordUpdated = sideEffect ? record : { ...record }
-  recordUpdated.info = { ...recordUpdated.info, modifiedWith: appInfo }
-
+const _updateAppInfo = (params: ArenaRecordNodesUpdateParams): ArenaRecordNodesMap => {
+  const { survey, record, appInfo } = params
   const appInfoDependentNodes: ArenaRecordNodesMap = {}
+  if (!appInfo || !Records.isAppInfoChanged(appInfo)(record)) return appInfoDependentNodes
+
+  record.info = { ...record.info, modifiedWith: appInfo }
+
   for (const nodeDef of Surveys.getAppInfoDependents({ survey })) {
-    for (const node of Records.getNodesByDefUuid(nodeDef.uuid)(recordUpdated)) {
+    for (const node of Records.getNodesByDefUuid(nodeDef.uuid)(record)) {
       appInfoDependentNodes[node.uuid] = node
     }
   }
-  return { record: recordUpdated, appInfoDependentNodes }
+  return appInfoDependentNodes
 }
 
 /**
@@ -116,52 +113,43 @@ const _validateUpdatedNodes = async (
   updateResult.validation = validation
 }
 
+type RecordUpdateParams<P> = P & { dateModified: string }
+
+/**
+ * Runs a record update on a draft of the record (see withRecordDraft): the record nodes are copied only once,
+ * and every step of the update can modify the record in place.
+ * The same date modified (now, if not specified) is used for all the nodes modified in the update.
+ */
+const updateRecord = <P extends ArenaRecordNodesUpdateParams, R>(
+  params: P,
+  update: (params: RecordUpdateParams<P>) => Promise<R>
+): Promise<R> =>
+  withRecordDraft({ ...params, dateModified: params.dateModified ?? Dates.nowFormattedForStorage() }, update)
+
 const _onRecordNodesCreateOrUpdate = async (
-  paramsIn: ArenaRecordNodesUpdateParams & {
+  params: RecordUpdateParams<ArenaRecordNodesUpdateParams> & {
     nodes: ArenaRecordNodesMap
     additionalNodesToValidate?: ArenaRecordNodesMap
   }
 ): Promise<RecordUpdateResult> => {
-  const { record: recordWithAppInfo, appInfoDependentNodes } = _updateAppInfo(paramsIn)
-  const params = {
-    ...paramsIn,
-    // the same date modified is used for all the nodes modified in this update
-    dateModified: paramsIn.dateModified ?? Dates.nowFormattedForStorage(),
-    record: recordWithAppInfo,
-  }
-
-  const { additionalNodesToValidate, dateModified } = params
-
-  const updateResult = await RecordNodesUpdater.updateNodesDependents({
-    ...params,
-    nodesToEvaluate: appInfoDependentNodes,
-  })
-  await _validateUpdatedNodes({ ...params, updateResult, additionalNodesToValidate })
-  updateResult.record.dateModified = dateModified
-
+  const nodesToEvaluate = _updateAppInfo(params)
+  const updateResult = await RecordNodesUpdater.updateNodesDependents({ ...params, nodesToEvaluate })
+  await _validateUpdatedNodes({ ...params, updateResult })
+  updateResult.record.dateModified = params.dateModified
   return updateResult
 }
 
-/**
- * Returns the params with the date modified set (now, if not specified): the same date modified is used
- * for all the nodes modified in a record update.
- */
-const withDateModified = <P extends { dateModified?: string }>(params: P): P =>
-  params.dateModified ? params : { ...params, dateModified: Dates.nowFormattedForStorage() }
+const createDescendants = (paramsIn: ArenaRecordNodeCreateParams): Promise<RecordUpdateResult> =>
+  updateRecord(paramsIn, async (params) => {
+    const { nodes } = await RecordNodesUpdater.addDescendants(params)
+    return _onRecordNodesCreateOrUpdate({ ...params, nodes })
+  })
 
-const createDescendants = async (paramsIn: ArenaRecordNodeCreateParams): Promise<RecordUpdateResult> => {
-  const params = withDateModified(paramsIn)
-  const { record: updatedRecord, nodes: createdNodes } = await RecordNodesUpdater.addDescendants(params)
-
-  return _onRecordNodesCreateOrUpdate({ ...params, record: updatedRecord, nodes: createdNodes })
-}
-
-const createNodeAndDescendants = async (paramsIn: ArenaRecordNodeCreateParams): Promise<RecordUpdateResult> => {
-  const params = withDateModified(paramsIn)
-  const { record: updatedRecord, nodes: createdNodes } = await RecordNodesUpdater.addNodeAndDescendants(params)
-
-  return _onRecordNodesCreateOrUpdate({ ...params, record: updatedRecord, nodes: createdNodes })
-}
+const createNodeAndDescendants = (paramsIn: ArenaRecordNodeCreateParams): Promise<RecordUpdateResult> =>
+  updateRecord(paramsIn, async (params) => {
+    const { nodes } = await RecordNodesUpdater.addNodeAndDescendants(params)
+    return _onRecordNodesCreateOrUpdate({ ...params, nodes })
+  })
 
 const createRootEntity = async (
   params: ArenaRecordNodesUpdateParams & {
@@ -173,29 +161,28 @@ const createRootEntity = async (
   return createNodeAndDescendants({ ...params, nodeDef: Surveys.getNodeDefRoot({ survey }), createMultipleEntities })
 }
 
-const updateAttributeValue = async (
-  params: ArenaRecordNodesUpdateParams & {
+const updateAttributeValue = (
+  paramsIn: ArenaRecordNodesUpdateParams & {
     attributeUuid: ArenaUuid
     // its shape depends on the attribute type (see ArenaRecordNodeValue)
     value: unknown
   }
-): Promise<RecordUpdateResult> => {
-  const { attributeUuid, record, value, dateModified = Dates.nowFormattedForStorage(), sideEffect = false } = params
-  const attribute = Records.getNodeByUuid(attributeUuid)(record)
-  if (!attribute) throw new SystemError(SystemErrorKeys.record.nodeNotFound, { uuid: attributeUuid })
+): Promise<RecordUpdateResult> =>
+  updateRecord(paramsIn, async (params) => {
+    const { attributeUuid, record, value, dateModified, sideEffect = false } = params
+    const attribute = Records.getNodeByUuid(attributeUuid)(record)
+    if (!attribute) throw new SystemError(SystemErrorKeys.record.nodeNotFound, { uuid: attributeUuid })
 
-  let attributeUpdated = sideEffect ? attribute : { ...attribute }
-  attributeUpdated.value = value
-  attributeUpdated.dateModified = dateModified
-  // reset defaultValueApplied flag
-  attributeUpdated = Objects.dissocPath({ obj: attributeUpdated, path: ['meta', 'defaultValueApplied'], sideEffect })
+    let attributeUpdated = sideEffect ? attribute : { ...attribute }
+    attributeUpdated.value = value
+    attributeUpdated.dateModified = dateModified
+    // reset defaultValueApplied flag
+    attributeUpdated = Objects.dissocPath({ obj: attributeUpdated, path: ['meta', 'defaultValueApplied'], sideEffect })
 
-  const nodesUpdated = { [attributeUuid]: attributeUpdated }
+    Records.addNode(attributeUpdated, { sideEffect })(record)
 
-  const _record = Records.addNode(attributeUpdated, { sideEffect })(record)
-
-  return _onRecordNodesCreateOrUpdate({ ...params, dateModified, record: _record, nodes: nodesUpdated })
-}
+    return _onRecordNodesCreateOrUpdate({ ...params, nodes: { [attributeUuid]: attributeUpdated } })
+  })
 
 /**
  * Returns the key and unique attributes of the siblings of the specified entities:
@@ -246,28 +233,23 @@ const getSiblingKeyOrUniqueAttributes = (params: {
   return result
 }
 
-const deleteNodes = async (
-  params: ArenaRecordNodesUpdateParams & {
+const deleteNodes = (
+  paramsIn: ArenaRecordNodesUpdateParams & {
     nodeUuids: ArenaUuid[]
   }
-): Promise<RecordUpdateResult> => {
-  const { survey, nodeUuids, record: _record, sideEffect = false } = params
+): Promise<RecordUpdateResult> =>
+  updateRecord(paramsIn, async (params) => {
+    const { survey, nodeUuids, record, sideEffect = false } = params
 
-  // found before removing the nodes: the deleted nodes are no longer reachable from their siblings afterwards
-  const siblingKeyOrUniqueAttributes = getSiblingKeyOrUniqueAttributes({ survey, record: _record, nodeUuids })
+    // found before removing the nodes: the deleted nodes are no longer reachable from their siblings afterwards
+    const additionalNodesToValidate = getSiblingKeyOrUniqueAttributes({ survey, record, nodeUuids })
 
-  const updateResult = Records.removeNodes(nodeUuids, { sideEffect })(_record)
-  const { record, nodesDeleted } = updateResult
+    const { nodesDeleted } = Records.removeNodes(nodeUuids, { sideEffect })(record)
 
-  const result = await _onRecordNodesCreateOrUpdate({
-    ...withDateModified(params),
-    record,
-    nodes: nodesDeleted,
-    additionalNodesToValidate: siblingKeyOrUniqueAttributes,
+    const result = await _onRecordNodesCreateOrUpdate({ ...params, nodes: nodesDeleted, additionalNodesToValidate })
+    result.nodesDeleted = nodesDeleted
+    return result
   })
-  result.nodesDeleted = nodesDeleted
-  return result
-}
 
 const deleteNode = async (
   params: ArenaRecordNodesUpdateParams & { nodeUuid: ArenaUuid }
@@ -287,7 +269,7 @@ const updateAppInfoDependents = async (params: ArenaRecordNodesUpdateParams): Pr
   if (!Records.isAppInfoChanged(appInfo)(record)) {
     return new RecordUpdateResult({ record })
   }
-  return _onRecordNodesCreateOrUpdate({ ...withDateModified(params), nodes: {} })
+  return updateRecord(params, (paramsUpdate) => _onRecordNodesCreateOrUpdate({ ...paramsUpdate, nodes: {} }))
 }
 
 /**
@@ -297,19 +279,16 @@ const updateAppInfoDependents = async (params: ArenaRecordNodesUpdateParams): Pr
  * The record stores the state computed for the user who last edited it: to be called when the record is opened by a
  * (possibly different) user.
  */
-const updateUserDependents = async (paramsIn: ArenaRecordNodesUpdateParams): Promise<ArenaRecord> => {
-  const params = withDateModified(paramsIn)
-  const { record, nodes: nodesToEvaluate } = await updateUserDependentStates(params)
-  if (Object.keys(nodesToEvaluate).length === 0) return record
+const updateUserDependents = (paramsIn: ArenaRecordNodesUpdateParams): Promise<ArenaRecord> =>
+  updateRecord(paramsIn, async (params) => {
+    const { nodes: nodesToEvaluate } = await updateUserDependentStates(params)
+    if (Objects.isEmpty(nodesToEvaluate)) return paramsIn.record
 
-  // nodes evaluated, not modified: the record is not marked as modified unless dependent values change
-  const updateResult = await RecordNodesUpdater.updateNodesDependents({ ...params, record, nodes: {}, nodesToEvaluate })
-  // nothing changed (the record would have been copied): the record passed must not be modified
-  if (!params.sideEffect && updateResult.record === paramsIn.record) return paramsIn.record
-
-  await _validateUpdatedNodes({ ...params, updateResult })
-  return updateResult.record
-}
+    // nodes evaluated, not modified: the record is not marked as modified unless dependent values change
+    const updateResult = await RecordNodesUpdater.updateNodesDependents({ ...params, nodes: {}, nodesToEvaluate })
+    await _validateUpdatedNodes({ ...params, updateResult })
+    return updateResult.record
+  })
 
 export const RecordUpdater = {
   /** Creates the descendants of a node and updates dependents (applicability, default values, calculations...) and validation */

@@ -1,8 +1,7 @@
 import { ArenaRecordNode, ArenaRecordNodesMap } from '../../node'
 import { ArenaValidation, Validations } from '../../validation'
+import { getNodesIndexWriter, getWritableNodes, isRecordWritable } from '../_records/recordDraft'
 import * as RecordGetters from '../_records/recordGetters'
-import { RecordNodesIndexUpdater } from '../_records/recordNodesIndexUpdater'
-import { getRecordDraftWritableNodesIndex, isRecordDraft } from '../_records/recordUpdater'
 import { ArenaRecordUpdateOptions, RecordUpdateOptionsDefaults } from '../_records/recordUpdateOptions'
 import { ArenaRecord } from '../record'
 import { RecordValidations } from '../recordValidations'
@@ -44,17 +43,10 @@ const _dissocValidationFieldsOfDeletedNodes = (params: {
 export const removeNodes =
   (nodeUuids: ArenaUuid[], options: ArenaRecordUpdateOptions = RecordUpdateOptionsDefaults) =>
   (record: ArenaRecord): RecordUpdateResult => {
-    const { sideEffect, updateNodesIndex } = { ...RecordUpdateOptionsDefaults, ...options }
-    const draft = isRecordDraft(record)
-    // the container of a record draft (record object, nodes map and index) can be modified in place, not its nodes
-    const containerSideEffect = sideEffect || draft
-
-    const recordUpdated = containerSideEffect ? record : { ...record }
-
-    const recordNodes = RecordGetters.getNodes(recordUpdated)
-
+    const { sideEffect = false, updateNodesIndex = true } = options
+    const recordUpdated = isRecordWritable(record, sideEffect) ? record : { ...record }
+    const recordNodesUpdated = getWritableNodes(record, sideEffect)
     const nodesDeleted: ArenaRecordNodesMap = {}
-    const recordNodesUpdated = containerSideEffect ? recordNodes : { ...recordNodes }
 
     const deleteDescendantNode = (visitedNode: ArenaRecordNode) => {
       const visitedNodeUuid = visitedNode.uuid
@@ -80,17 +72,15 @@ export const removeNodes =
       _dissocValidationFieldsOfDeletedNodes({
         validation: Validations.getValidation(record),
         nodesDeleted,
-        sideEffect: !!sideEffect,
+        sideEffect,
       })
     )
 
     recordUpdated.nodes = recordNodesUpdated
-    // update nodes index (copying every index part only once)
     if (updateNodesIndex) {
-      const index = RecordGetters.getNodesIndexOrBuild(record)
-      recordUpdated._nodesIndex = RecordNodesIndexUpdater.removeNodes(Object.values(nodesDeleted), {
-        sideEffect: containerSideEffect,
-      })(draft ? getRecordDraftWritableNodesIndex(record, index) : index)
+      const indexWriter = getNodesIndexWriter(recordUpdated, RecordGetters.getNodesIndexOrBuild(record), sideEffect)
+      indexWriter.removeNodes(Object.values(nodesDeleted))
+      recordUpdated._nodesIndex = indexWriter.index
     }
     return new RecordUpdateResult({ record: recordUpdated, nodes: nodesDeleted, nodesDeleted })
   }

@@ -11,7 +11,7 @@ import {
 import { NodeDefExpressionEvaluator } from '../../nodeDefExpressionEvaluator'
 import { findFunctionCallNames } from '../../expression/javascript/parser/expressionNodesFinder'
 
-import { ArenaSurvey, ArenaSurveyDependencyGraph, SurveyDependencyType } from '../survey'
+import { ArenaSurvey, ArenaSurveyDependency, ArenaSurveyDependencyGraph, SurveyDependencyType } from '../survey'
 import { Arrays, Objects } from '../../utils'
 import { NodeDefExpressionFactory } from '../../nodeDef/nodeDef'
 import { ArenaUuid } from '../../common'
@@ -27,59 +27,23 @@ const functionNamesByBooleanDependencyType: { [key: string]: string[] } = {
   [SurveyDependencyType.appInfo]: ['appId', 'appIdLabel', 'appPlatform', 'appVersion'],
 }
 
-const isContextParentByDependencyType = {
-  [SurveyDependencyType.appInfo]: true,
-  [SurveyDependencyType.applicable]: true,
-  [SurveyDependencyType.defaultValues]: true,
-  [SurveyDependencyType.editable]: true,
-  [SurveyDependencyType.enumeratingItems]: true,
-  [SurveyDependencyType.fileName]: true,
-  [SurveyDependencyType.formula]: false,
-  [SurveyDependencyType.maxCount]: true,
-  [SurveyDependencyType.minCount]: true,
-  [SurveyDependencyType.nodeDates]: true,
-  [SurveyDependencyType.onUpdate]: true,
-  [SurveyDependencyType.parentCode]: false,
-  [SurveyDependencyType.required]: true,
-  [SurveyDependencyType.validations]: true,
-  [SurveyDependencyType.visible]: true,
-}
+// sorted: dependents of every type are returned in the order of the types in the graph
+const dependencyTypesSorted = Object.values(SurveyDependencyType).sort((typeA, typeB) => typeA.localeCompare(typeB))
 
-const selfReferenceAllowedByDependencyType = {
-  [SurveyDependencyType.appInfo]: false,
-  [SurveyDependencyType.applicable]: false,
-  [SurveyDependencyType.defaultValues]: false,
-  [SurveyDependencyType.editable]: false,
-  [SurveyDependencyType.enumeratingItems]: false,
-  [SurveyDependencyType.fileName]: false,
-  [SurveyDependencyType.formula]: false,
-  [SurveyDependencyType.maxCount]: false,
-  [SurveyDependencyType.minCount]: false,
-  [SurveyDependencyType.nodeDates]: false,
-  [SurveyDependencyType.onUpdate]: false,
-  [SurveyDependencyType.parentCode]: false,
-  [SurveyDependencyType.required]: false,
-  [SurveyDependencyType.validations]: true,
-  [SurveyDependencyType.visible]: false,
-}
+const newDependencyGraph = (): ArenaSurveyDependencyGraph =>
+  Object.fromEntries(dependencyTypesSorted.map((type) => [type, {}])) as ArenaSurveyDependencyGraph
 
-const newDependencyGraph = () => ({
-  [SurveyDependencyType.appInfo]: {},
-  [SurveyDependencyType.applicable]: {},
-  [SurveyDependencyType.defaultValues]: {},
-  [SurveyDependencyType.editable]: {},
-  [SurveyDependencyType.enumeratingItems]: {},
-  [SurveyDependencyType.fileName]: {},
-  [SurveyDependencyType.formula]: {},
-  [SurveyDependencyType.maxCount]: {},
-  [SurveyDependencyType.minCount]: {},
-  [SurveyDependencyType.nodeDates]: {},
-  [SurveyDependencyType.onUpdate]: {},
-  [SurveyDependencyType.parentCode]: {},
-  [SurveyDependencyType.required]: {},
-  [SurveyDependencyType.validations]: {},
-  [SurveyDependencyType.visible]: {},
-})
+const copyDependencyGraph = (graph: ArenaSurveyDependencyGraph): ArenaSurveyDependencyGraph => {
+  const graphCopy = newDependencyGraph()
+  for (const [type, dependencies] of Object.entries(graph)) {
+    const dependenciesCopy: ArenaSurveyDependency = {}
+    for (const [nodeDefUuid, value] of Object.entries(dependencies)) {
+      dependenciesCopy[nodeDefUuid] = Array.isArray(value) ? [...value] : value
+    }
+    graphCopy[type as SurveyDependencyType] = dependenciesCopy
+  }
+  return graphCopy
+}
 
 const getDependencyGraph = (survey: ArenaSurvey): ArenaSurveyDependencyGraph =>
   survey.dependencyGraph ?? newDependencyGraph()
@@ -101,15 +65,16 @@ export const getNodeDefDependents = (params: {
   const { survey, nodeDefUuid, dependencyType } = params
   const dependencyGraph = getDependencyGraph(survey)
 
+  if (dependencyType) {
+    // called many times in the record update loops: most of the times there are no dependents
+    const uuids = getDependencies({ graphs: dependencyGraph, type: dependencyType, nodeDefUuid })
+    if (uuids.length === 0) return []
+    return SurveyNodeDefs.findNodeDefsByUuids({ survey, uuids: uuids.length === 1 ? uuids : [...new Set(uuids)] })
+  }
+
   const dependentUuids = new Set<ArenaUuid>()
-
-  const dependencyTypes: SurveyDependencyType[] = dependencyType
-    ? [dependencyType]
-    : Object.values(SurveyDependencyType)
-
-  for (const depType of dependencyTypes) {
-    const dependentUuidsTemp = getDependencies({ graphs: dependencyGraph, type: depType, nodeDefUuid })
-    for (const dependentUuid of dependentUuidsTemp) {
+  for (const type of Object.values(SurveyDependencyType)) {
+    for (const dependentUuid of getDependencies({ graphs: dependencyGraph, type, nodeDefUuid })) {
       dependentUuids.add(dependentUuid)
     }
   }
@@ -141,80 +106,101 @@ export const getAppInfoDependents = (params: { survey: ArenaSurvey }): ArenaAnyN
 
 // UPDATE
 
+// modifies the graph in place
 const addDependency = (params: {
-  graphs: ArenaSurveyDependencyGraph
+  graph: ArenaSurveyDependencyGraph
   type: SurveyDependencyType
   nodeDefUuid: ArenaUuid
   nodeDefDepUuid: ArenaUuid
-  sideEffect: boolean
-}): ArenaSurveyDependencyGraph => {
-  const { graphs, type, nodeDefUuid, nodeDefDepUuid, sideEffect = false } = params
-  const deps = getDependencies({ graphs, type, nodeDefUuid })
+}): void => {
+  const { graph, type, nodeDefUuid, nodeDefDepUuid } = params
+  // graphs built by previous versions could miss a dependency type
+  graph[type] ??= {}
+  graph[type][nodeDefUuid] ??= []
+  const dependentUuids = graph[type][nodeDefUuid] as ArenaUuid[]
   // dependencies of a node def can be added again (e.g. when it is updated): keep each dependent only once
-  if (deps.includes(nodeDefDepUuid)) return graphs
-  const depsUpdated = Arrays.addItem(nodeDefDepUuid, { sideEffect })(deps)
-  return Objects.assocPath({ obj: graphs, path: [type, nodeDefUuid], value: depsUpdated, sideEffect })
+  if (!dependentUuids.includes(nodeDefDepUuid)) dependentUuids.push(nodeDefDepUuid)
 }
 
-const addDependencies = async (params: {
+// modifies the graph in place
+const addExpressionsDependencies = async (params: {
   survey: ArenaSurvey
   nodeDef: ArenaAnyNodeDef
+  graph: ArenaSurveyDependencyGraph
   type: SurveyDependencyType
-  graphs: ArenaSurveyDependencyGraph
   expressions: ArenaNodeDefExpression[]
-  sideEffect?: boolean
-}): Promise<ArenaSurveyDependencyGraph> => {
-  const { survey, nodeDef, type, expressions, graphs: graphsParam, sideEffect = false } = params
+}): Promise<void> => {
+  const { survey, nodeDef, graph, type, expressions } = params
+  if (expressions.length === 0) return
 
-  if (!expressions || expressions.length === 0) return graphsParam
+  const evaluator = new NodeDefExpressionEvaluator()
+  const expressionStrings = expressions
+    .flatMap(({ expression, applyIf }) => [expression, applyIf])
+    .filter((expression): expression is string => !!expression)
 
-  let graphsUpdated = sideEffect ? graphsParam : { ...graphsParam }
-
-  const isContextParent = isContextParentByDependencyType[type]
-  const selfReferenceAllowed = selfReferenceAllowedByDependencyType[type]
-
-  const referencedNodeDefUuids = new Set<ArenaUuid>()
-  const nodeDateReferencedNodeDefUuids = new Set<ArenaUuid>()
-
-  const findReferencedNodeDefs = async (expression: string | undefined): Promise<void> => {
-    if (!expression) return
-
-    const result = await new NodeDefExpressionEvaluator().findReferencedNodeDefUuidsWithNodeDates({
-      expression,
-      survey,
-      nodeDef,
-      isContextParent,
-      selfReferenceAllowed,
-    })
-    result.referencedNodeDefUuids.forEach((uuid) => referencedNodeDefUuids.add(uuid))
-    result.nodeDateReferencedNodeDefUuids.forEach((uuid) => nodeDateReferencedNodeDefUuids.add(uuid))
-  }
-
-  await Promise.all(
-    expressions.flatMap((nodeDefExpr) => [
-      findReferencedNodeDefs(nodeDefExpr.expression),
-      findReferencedNodeDefs(nodeDefExpr.applyIf),
-    ])
+  const references = await Promise.all(
+    expressionStrings.map((expression) =>
+      evaluator.findReferencedNodeDefUuidsWithNodeDates({
+        expression,
+        survey,
+        nodeDef,
+        isContextParent: true,
+        // only the validation expressions can reference the node def itself (e.g. "dbh > 0")
+        selfReferenceAllowed: type === SurveyDependencyType.validations,
+      })
+    )
   )
 
-  const addGraphDependencies = (dependencyType: SurveyDependencyType, sourceDefUuids: Set<ArenaUuid>): void => {
+  const addDependencies = (dependencyType: SurveyDependencyType, sourceDefUuids: Iterable<ArenaUuid>): void => {
     for (const sourceDefUuid of sourceDefUuids) {
       // the referenced node def must exist
-      const sourceDef = SurveyNodeDefs.getNodeDefByUuid({ survey, uuid: sourceDefUuid })
-      graphsUpdated = addDependency({
-        graphs: graphsUpdated,
-        type: dependencyType,
-        nodeDefUuid: sourceDef.uuid,
-        nodeDefDepUuid: nodeDef.uuid,
-        sideEffect,
-      })
+      const { uuid: nodeDefUuid } = SurveyNodeDefs.getNodeDefByUuid({ survey, uuid: sourceDefUuid })
+      addDependency({ graph, type: dependencyType, nodeDefUuid, nodeDefDepUuid: nodeDef.uuid })
     }
   }
-  addGraphDependencies(type, referencedNodeDefUuids)
-  // entities whose nodes dates are used in the expressions (nodeDateCreated, nodeDateModified)
-  addGraphDependencies(SurveyDependencyType.nodeDates, nodeDateReferencedNodeDefUuids)
+  for (const { referencedNodeDefUuids, nodeDateReferencedNodeDefUuids } of references) {
+    addDependencies(type, referencedNodeDefUuids)
+    // entities whose nodes dates are used in the expressions (nodeDateCreated, nodeDateModified)
+    addDependencies(SurveyDependencyType.nodeDates, nodeDateReferencedNodeDefUuids)
+  }
 
-  return graphsUpdated
+  // add boolean (onUpdate, appInfo) dependencies
+  const calledFunctionNames = new Set(expressionStrings.flatMap((expression) => [...findFunctionCallNames(expression)]))
+  for (const [booleanDependencyType, functionNames] of Object.entries(functionNamesByBooleanDependencyType)) {
+    if (functionNames.some((functionName) => calledFunctionNames.has(functionName))) {
+      const type = booleanDependencyType as SurveyDependencyType
+      graph[type] ??= {}
+      graph[type][nodeDef.uuid] = true
+    }
+  }
+}
+
+const getExpressionsByDependencyType = (
+  nodeDef: ArenaAnyNodeDef
+): { [type in SurveyDependencyType]?: ArenaNodeDefExpression[] } => {
+  const toExpressions = (expression: string | undefined): ArenaNodeDefExpression[] =>
+    expression ? [NodeDefExpressionFactory.createInstance({ expression })] : []
+
+  const minCount = NodeDefs.getMinCount(nodeDef)
+  const maxCount = NodeDefs.getMaxCount(nodeDef)
+  return {
+    [SurveyDependencyType.applicable]: NodeDefs.getApplicable(nodeDef),
+    [SurveyDependencyType.defaultValues]: NodeDefs.getDefaultValues(nodeDef),
+    [SurveyDependencyType.editable]: NodeDefs.getEditableIf(nodeDef),
+    [SurveyDependencyType.required]: NodeDefs.getRequiredIf(nodeDef),
+    [SurveyDependencyType.validations]: NodeDefs.getValidationsExpressions(nodeDef),
+    [SurveyDependencyType.visible]: NodeDefs.getVisibleIf(nodeDef),
+    // counts can be constant values
+    [SurveyDependencyType.maxCount]: Array.isArray(maxCount) ? maxCount : [],
+    [SurveyDependencyType.minCount]: Array.isArray(minCount) ? minCount : [],
+    [SurveyDependencyType.fileName]:
+      NodeDefs.getType(nodeDef) === NodeDefType.file
+        ? toExpressions(NodeDefs.getFileNameExpression(nodeDef as ArenaNodeDefFile))
+        : [],
+    [SurveyDependencyType.enumeratingItems]: NodeDefs.isEntity(nodeDef)
+      ? toExpressions(NodeDefs.getEnumeratingItemsExpression(nodeDef as ArenaNodeDefEntity))
+      : [],
+  }
 }
 
 export const addNodeDefDependencies = async (params: {
@@ -223,86 +209,29 @@ export const addNodeDefDependencies = async (params: {
   sideEffect?: boolean
 }): Promise<ArenaSurvey> => {
   const { nodeDef, survey, sideEffect = false } = params
-  const graphs = getDependencyGraph(survey)
-  let graphsUpdated = sideEffect ? graphs : { ...graphs }
+  const graphPrev = getDependencyGraph(survey)
+  const graph = sideEffect ? graphPrev : copyDependencyGraph(graphPrev)
 
-  const _addDependencies = async (type: SurveyDependencyType, expressions: ArenaNodeDefExpression[]) => {
-    let _graphUpdated = await addDependencies({
-      survey,
-      nodeDef,
-      type,
-      expressions,
-      graphs: graphsUpdated,
-      sideEffect,
-    })
-    // add boolean (onUpdate, appInfo) dependencies
-    const calledFunctionNames = new Set(
-      expressions.flatMap((expression) => [
-        ...findFunctionCallNames(expression.expression),
-        ...findFunctionCallNames(expression.applyIf),
-      ])
-    )
-    for (const [booleanDependencyType, functionNames] of Object.entries(functionNamesByBooleanDependencyType)) {
-      if (functionNames.some((functionName) => calledFunctionNames.has(functionName))) {
-        _graphUpdated = Objects.assocPath({
-          obj: _graphUpdated,
-          path: [booleanDependencyType, nodeDef.uuid],
-          value: true,
-          sideEffect,
-        })
-      }
-    }
-    return _graphUpdated
+  for (const [type, expressions] of Object.entries(getExpressionsByDependencyType(nodeDef))) {
+    // sequential: errors are thrown for the first not valid expression
+    await addExpressionsDependencies({ survey, nodeDef, graph, type: type as SurveyDependencyType, expressions }) // NOSONAR
   }
-  graphsUpdated = await _addDependencies(SurveyDependencyType.applicable, NodeDefs.getApplicable(nodeDef))
-  graphsUpdated = await _addDependencies(SurveyDependencyType.defaultValues, NodeDefs.getDefaultValues(nodeDef))
-  graphsUpdated = await _addDependencies(SurveyDependencyType.editable, NodeDefs.getEditableIf(nodeDef))
-  graphsUpdated = await _addDependencies(SurveyDependencyType.required, NodeDefs.getRequiredIf(nodeDef))
-  graphsUpdated = await _addDependencies(SurveyDependencyType.validations, NodeDefs.getValidationsExpressions(nodeDef))
-  graphsUpdated = await _addDependencies(SurveyDependencyType.visible, NodeDefs.getVisibleIf(nodeDef))
-  const maxCount = NodeDefs.getMaxCount(nodeDef)
-  if (Array.isArray(maxCount)) {
-    graphsUpdated = await _addDependencies(SurveyDependencyType.maxCount, maxCount)
-  }
-  const minCount = NodeDefs.getMinCount(nodeDef)
-  if (Array.isArray(minCount)) {
-    graphsUpdated = await _addDependencies(SurveyDependencyType.minCount, minCount)
-  }
-  // file name expression
-  if (NodeDefs.getType(nodeDef) === NodeDefType.file) {
-    const fileNameExpression = NodeDefs.getFileNameExpression(nodeDef as ArenaNodeDefFile)
-    if (fileNameExpression) {
-      graphsUpdated = await _addDependencies(SurveyDependencyType.fileName, [
-        NodeDefExpressionFactory.createInstance({ expression: fileNameExpression }),
-      ])
-    }
-  }
-  if (NodeDefs.isEntity(nodeDef)) {
-    const enumeratingItemsExpression = NodeDefs.getEnumeratingItemsExpression(nodeDef as ArenaNodeDefEntity)
-    if (enumeratingItemsExpression) {
-      graphsUpdated = await _addDependencies(SurveyDependencyType.enumeratingItems, [
-        NodeDefExpressionFactory.createInstance({ expression: enumeratingItemsExpression }),
-      ])
-    }
-  }
-  // parent code
   if (NodeDefs.getType(nodeDef) === NodeDefType.code) {
     const parentCodeDefUuid = NodeDefs.getParentCodeDefUuid(nodeDef as ArenaNodeDefCode)
     if (parentCodeDefUuid) {
-      graphsUpdated = addDependency({
-        graphs: graphsUpdated,
+      addDependency({
+        graph,
         type: SurveyDependencyType.parentCode,
         nodeDefUuid: parentCodeDefUuid,
         nodeDefDepUuid: nodeDef.uuid,
-        sideEffect,
       })
     }
   }
   if (sideEffect) {
-    survey.dependencyGraph = graphsUpdated
+    survey.dependencyGraph = graph
     return survey
   }
-  return { ...survey, dependencyGraph: graphsUpdated }
+  return { ...survey, dependencyGraph: graph }
 }
 
 // DELETE
@@ -353,14 +282,11 @@ export const removeNodeDefDependencies = (params: {
  * @returns A copy of the survey with the dependency graph (the survey passed in is not modified).
  */
 export const buildAndAssocDependencyGraph = async (survey: ArenaSurvey): Promise<ArenaSurvey> => {
-  // the new graph is built from scratch with side effect (to avoid re-creating objects): it belongs only to the copy of the survey
-  const sideEffect = true
-
-  // add dependencies for every node def
-  let surveyUpdated: ArenaSurvey = { ...survey, dependencyGraph: newDependencyGraph() }
+  // the new graph belongs only to the copy of the survey: it can be modified in place
+  const surveyUpdated: ArenaSurvey = { ...survey, dependencyGraph: newDependencyGraph() }
   for (const nodeDef of SurveyNodeDefs.getNodeDefsArray(survey)) {
-    // sequential: each iteration updates the survey
-    surveyUpdated = await addNodeDefDependencies({ nodeDef, survey: surveyUpdated, sideEffect }) // NOSONAR
+    // sequential: each iteration updates the graph
+    await addNodeDefDependencies({ nodeDef, survey: surveyUpdated, sideEffect: true }) // NOSONAR
   }
   return surveyUpdated
 }

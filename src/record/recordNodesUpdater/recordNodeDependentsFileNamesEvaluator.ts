@@ -12,7 +12,6 @@ import { NodeDefExpressionFactory } from '../../nodeDef/nodeDef'
 import { ArenaSurvey, Surveys } from '../../survey'
 import { SurveyDependencyType } from '../../survey/survey'
 import { Dates, FileNames, Objects } from '../../utils'
-import { RecordNodePointers } from '../nodePointers'
 import { ArenaRecord } from '../record'
 import { RecordExpressionEvaluator } from '../recordExpressionEvaluator'
 import { Records } from '../records'
@@ -86,7 +85,7 @@ const updateFileNamesInNodes = async (params: {
 
   const { record } = updateResult
 
-  const nodes = RecordNodePointers.getNodesFromNodePointers({ record, nodePointers: [nodePointer] })
+  const nodes = Records.getChildren(nodeCtx, nodeDef.uuid)(record)
 
   for (const node of nodes) {
     if (!RecordNodes.isValueBlank(node)) {
@@ -106,11 +105,10 @@ const updateFileNamesInNodes = async (params: {
 }
 
 export const updateSelfAndDependentsFileNames = async (
-  params: RecordNodeDependentsUpdateParams
-): Promise<RecordUpdateResult> => {
+  params: RecordNodeDependentsUpdateParams,
+  updateResult: RecordUpdateResult
+): Promise<void> => {
   const { user, survey, record, node, sideEffect = false, dateModified } = params
-
-  const updateResult = new RecordUpdateResult({ record })
 
   // 1. get dependent node pointers
 
@@ -126,7 +124,6 @@ export const updateSelfAndDependentsFileNames = async (
     // sequential: each iteration updates the record
     await updateFileNamesInNodes({ user, survey, nodePointer, updateResult, sideEffect, dateModified }) // NOSONAR
   }
-  return updateResult
 }
 
 const updateFileNameInNode = async (params: {

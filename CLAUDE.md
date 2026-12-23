@@ -91,6 +91,8 @@ The codebase follows a hierarchical domain model centered around surveys and dat
 - `RecordUpdater` - high-level update operations
 - Handles cascade effects: applicability changes, default values, dependent calculations
 - Returns `RecordUpdateResult` with modified nodes
+- Record updates run on a draft of the record (`withRecordDraft`, `src/record/_records/recordDraft.ts`): a private copy whose nodes map and nodes index are copied at most once, when first modified, and then modified in place by every step, even with `sideEffect: false` (the node objects are still copied before being modified). Wrap new multi-step updates with it instead of copying the record at every step
+- The dependents updaters (`recordNodeDependents*Updater.ts`) add the nodes they update to the `RecordUpdateResult` received; they don't create their own
 
 **Authorization** (`src/auth/`)
 
@@ -166,7 +168,7 @@ The codebase follows a hierarchical domain model centered around surveys and dat
 
 - **Strict mode enabled** - all strict checks are on (noImplicitAny, strictNullChecks, etc.)
 - **Compiler:** TypeScript 7 (native) for `tsc` (build, typecheck), installed as the `@typescript/native` alias; the `typescript` package is an alias of `@typescript/typescript6` (TypeScript 6 API, `tsc6` binary) because ts-jest and typescript-eslint still need the TypeScript 6 JavaScript API (TypeScript 7.0 has none)
-- **Target:** ES6, **Module:** CommonJS
+- **Target:** ES2020, **Module:** CommonJS
 - **Output:** `dist/` with declaration files (.d.ts), plus an ES modules build in `dist/esm/` (`tsconfig.esm.json`, `module` field in package.json) used by bundlers for tree shaking
 - `package.json` `sideEffects` lists the only modules with import-time side effects (jsep plugins registration, BigNumber config): keep it updated when adding module-level side effects
 - **Excludes:** test files (`*.test.ts`, `src/**/tests/**`) from build
@@ -177,6 +179,7 @@ The codebase follows a hierarchical domain model centered around surveys and dat
 - Test files: `*.test.ts` or `*.spec.ts` in `src/`
 - Test builders available: `SurveyBuilder`, `RecordBuilder` in `src/tests/builder/`
 - Use builders to create test fixtures rather than manual object construction
+- Performance regressions are guarded by tests that count the work done (record copies, nodes read, validations visited: `src/record/record.performance.test.ts`, `countWork` in `src/tests/workCounter.ts`), not the time elapsed
 - Builder exports: `SurveyObjectBuilders` (for survey structure) and `RecordNodeBuilders` (for record data)
 
 ## Linting Rules

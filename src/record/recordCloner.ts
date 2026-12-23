@@ -1,4 +1,4 @@
-import { ArenaRecordNode, RecordNodeValues, RecordNodes } from '../node'
+import { ArenaRecordNode, ArenaRecordNodesMap, RecordNodeValues, RecordNodes } from '../node'
 import { RecordNodeKeys, RecordNodeMetaKeys } from '../node/node'
 import { ArenaNodeDefCode, NodeDefType, NodeDefs } from '../nodeDef'
 import { ArenaSurvey, Surveys } from '../survey'
@@ -6,9 +6,10 @@ import { Dates, Objects, UUIDs } from '../utils'
 import { ArenaValidation } from '../validation'
 import { ArenaRecord } from './record'
 import { RecordFixer } from './recordFixer'
-import { RecordUpdateResult } from './recordNodesUpdater'
 import { RecordValidations } from './recordValidations'
 import { Records } from './records'
+import { withRecordDraftSync } from './_records/recordDraft'
+import { RecordNodesIndexUpdater } from './_records/recordNodesIndexUpdater'
 import * as RecordNodesHierarchy from './_records/recordNodesHierarchy'
 
 type OldUuidToNewUuidMap = {
@@ -18,7 +19,7 @@ type OldUuidToNewUuidMap = {
 const assignNewUuidsToNodes = (params: {
   record: ArenaRecord
   sideEffect: boolean
-}): { newNodeUuidsByOldUuid: OldUuidToNewUuidMap; newFileUuidsByOldUuid: OldUuidToNewUuidMap; record: ArenaRecord } => {
+}): { newNodeUuidsByOldUuid: OldUuidToNewUuidMap; newFileUuidsByOldUuid: OldUuidToNewUuidMap } => {
   const { record, sideEffect } = params
 
   // generate a new uuid for each node
@@ -31,10 +32,8 @@ const assignNewUuidsToNodes = (params: {
     (nodeA: ArenaRecordNode, nodeB: ArenaRecordNode): number => getDepth(nodeA) - getDepth(nodeB)
   )
 
-  const recordUpdated = sideEffect ? record : { ...record }
-
-  const nodes = recordUpdated.nodes ?? {}
-  const nodesUpdated = sideEffect ? nodes : { ...nodes }
+  const nodesUpdated: ArenaRecordNodesMap = {}
+  const dateCreated = Dates.nowFormattedForStorage()
 
   // new uuids generated in advance: meta.hCode can reference nodes cloned later (e.g. sibling code attributes)
   for (const node of nodesArray) {
@@ -45,7 +44,7 @@ const assignNewUuidsToNodes = (params: {
   nodesArray.forEach((node) => {
     let nodeUpdated = sideEffect ? node : { ...node }
     nodeUpdated.recordUuid = record.uuid
-    nodeUpdated.dateCreated = nodeUpdated.dateModified = Dates.nowFormattedForStorage()
+    nodeUpdated.dateCreated = nodeUpdated.dateModified = dateCreated
 
     const oldUuid = node.uuid
     const newUuid = newNodeUuidsByOldUuid[oldUuid]
@@ -80,13 +79,12 @@ const assignNewUuidsToNodes = (params: {
       newFileUuidsByOldUuid[fileUuid] = newFileUuid
     }
 
-    delete nodesUpdated[oldUuid]
     nodesUpdated[newUuid] = nodeUpdated
   })
 
-  recordUpdated.nodes = nodesUpdated
+  record.nodes = nodesUpdated
 
-  return { newNodeUuidsByOldUuid, newFileUuidsByOldUuid, record: recordUpdated }
+  return { newNodeUuidsByOldUuid, newFileUuidsByOldUuid }
 }
 
 const assignNewUuidsToValidation = (params: {
@@ -129,45 +127,27 @@ const assignNewUuidsToValidation = (params: {
 const assignNewUuids = (params: {
   record: ArenaRecord
   sideEffect: boolean
-}): { newNodeUuidsByOldUuid: OldUuidToNewUuidMap; newFileUuidsByOldUuid: OldUuidToNewUuidMap; record: ArenaRecord } => {
+}): { newNodeUuidsByOldUuid: OldUuidToNewUuidMap; newFileUuidsByOldUuid: OldUuidToNewUuidMap } => {
   const { record, sideEffect } = params
-  let recordUpdated = sideEffect ? record : { ...record }
-  recordUpdated.uuid = UUIDs.v4()
+  record.uuid = UUIDs.v4()
 
-  const {
-    newNodeUuidsByOldUuid,
-    newFileUuidsByOldUuid,
-    record: recordUpdatedUuids,
-  } = assignNewUuidsToNodes({ record: recordUpdated, sideEffect })
+  const result = assignNewUuidsToNodes({ record, sideEffect })
 
-  recordUpdated = recordUpdatedUuids
-
-  const { validation } = recordUpdated
-  if (validation) {
-    const validationUpdated = assignNewUuidsToValidation({
-      validation,
-      newNodeUuidsByOldUuid,
+  if (record.validation) {
+    record.validation = assignNewUuidsToValidation({
+      validation: record.validation,
+      newNodeUuidsByOldUuid: result.newNodeUuidsByOldUuid,
       sideEffect,
     })
-    recordUpdated = Objects.assoc({ obj: recordUpdated, prop: 'validation', value: validationUpdated, sideEffect })
   }
-  // re-build nodes index
-  const nodes = recordUpdated.nodes!
-  delete recordUpdated._nodesIndex
-  delete recordUpdated.nodes
-  recordUpdated = Records.addNodes(nodes, { sideEffect, sortNodes: true })(recordUpdated)
+  record._nodesIndex = RecordNodesIndexUpdater.initializeIndex(record)
 
-  return { newNodeUuidsByOldUuid, newFileUuidsByOldUuid, record: recordUpdated }
+  return result
 }
 
-const removeExcludedNodes = (params: {
-  survey: ArenaSurvey
-  record: ArenaRecord
-  sideEffect: boolean
-}): RecordUpdateResult => {
+const removeExcludedNodes = (params: { survey: ArenaSurvey; record: ArenaRecord; sideEffect: boolean }): void => {
   const { survey, record, sideEffect } = params
   const cycle = record.cycle!
-  const result = new RecordUpdateResult({ record })
   // all the node defs are visited (not only the ones in the cycle): nodes of the ones not in the cycle must be removed
   Surveys.visitDescendantsAndSelfNodeDef({
     survey,
@@ -184,44 +164,37 @@ const removeExcludedNodes = (params: {
         NodeDefs.isExcludedInClone(nodeDef) ||
         hasAncestorCodeDefExcludedInClone
       ) {
-        const nodesToDelete = Records.getNodesByDefUuid(nodeDef.uuid)(result.record)
+        const nodesToDelete = Records.getNodesByDefUuid(nodeDef.uuid)(record)
         if (nodesToDelete.length > 0) {
-          const partialUpdateResult = Records.removeNodes(
+          Records.removeNodes(
             nodesToDelete.map((node) => node.uuid),
             { sideEffect }
-          )(result.record)
-          result.merge(partialUpdateResult)
+          )(record)
         }
       }
     },
   })
-  return result
 }
 
-const cloneRecord = (params: { survey: ArenaSurvey; record: ArenaRecord; cycleTo: string; sideEffect?: boolean }) => {
-  const { survey, record, cycleTo, sideEffect = false } = params
+type CloneParams = { survey: ArenaSurvey; record: ArenaRecord; cycleTo: string; sideEffect?: boolean }
 
-  const recordUpdated = sideEffect ? record : { ...record }
-  recordUpdated.cycle = cycleTo
-  recordUpdated.dateCreated = recordUpdated.dateModified = Dates.nowFormattedForStorage()
-  delete recordUpdated.id
+const cloneRecord = (paramsIn: CloneParams) =>
+  withRecordDraftSync(paramsIn, (params) => {
+    // the record can be modified in place (not its nodes, unless sideEffect is true)
+    const { survey, record, cycleTo, sideEffect = false } = params
 
-  // delete nodes not included in clone
-  const updateResult = new RecordUpdateResult({ record: recordUpdated })
-  updateResult.merge(removeExcludedNodes({ survey, record: updateResult.record, sideEffect }))
-  updateResult.merge(RecordFixer.insertMissingSingleNodes({ survey, record: updateResult.record, sideEffect }))
+    record.cycle = cycleTo
+    record.dateCreated = record.dateModified = Dates.nowFormattedForStorage()
+    delete record.id
 
-  // assign new UUIDs with side effect on record and nodes, faster when record is big
-  const {
-    newNodeUuidsByOldUuid,
-    newFileUuidsByOldUuid,
-    record: recordUpdatedUuids,
-  } = assignNewUuids({ record: updateResult.record, sideEffect })
+    // delete nodes not included in clone
+    removeExcludedNodes({ survey, record, sideEffect })
+    RecordFixer.insertMissingSingleNodes({ survey, record, sideEffect })
 
-  updateResult.merge(new RecordUpdateResult({ record: recordUpdatedUuids }))
+    const { newNodeUuidsByOldUuid, newFileUuidsByOldUuid } = assignNewUuids({ record, sideEffect })
 
-  return { record: updateResult.record, newNodeUuidsByOldUuid, newFileUuidsByOldUuid }
-}
+    return { record, newNodeUuidsByOldUuid, newFileUuidsByOldUuid }
+  })
 
 export const RecordCloner = {
   cloneRecord,

@@ -240,8 +240,14 @@ const clearStatusFlagsInPlace = (node: ArenaRecordNode): ArenaRecordNode => {
 }
 
 const omitStatusFlags = (node: ArenaRecordNode): ArenaRecordNode => {
-  const { created: _created, deleted: _deleted, updated: _updated, ...nodeCleaned } = node
-  return nodeCleaned
+  const hasStatusFlags = 'created' in node || 'deleted' in node || 'updated' in node
+  // most of the nodes don't have any flag; a rest pattern ({ created, ...nodeCleaned }) would be slower and use more memory
+  if (!hasStatusFlags) return { ...node }
+  const nodeCleaned: { [key: string]: unknown } = {}
+  for (const [key, value] of Object.entries(node)) {
+    if (key !== 'created' && key !== 'deleted' && key !== 'updated') nodeCleaned[key] = value
+  }
+  return nodeCleaned as unknown as ArenaRecordNode
 }
 
 const removeStatusFlags = ({

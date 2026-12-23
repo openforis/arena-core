@@ -48,10 +48,11 @@ const isDependentCodeAttributeValueStillValid = async (
   return dependentItem?.parentUuid === parentItemUuid
 }
 
-export const updateDependentCodeAttributes = async (params: RecordNodeDependentsUpdateParams) => {
+export const updateDependentCodeAttributes = async (
+  params: RecordNodeDependentsUpdateParams,
+  updateResult: RecordUpdateResult
+): Promise<void> => {
   const { survey, record, node, categoryItemProvider, sideEffect = false, dateModified } = params
-
-  const updateResult = new RecordUpdateResult({ record })
 
   const recordUpdateOptions = { sideEffect }
 
@@ -60,7 +61,7 @@ export const updateDependentCodeAttributes = async (params: RecordNodeDependents
   const dependentCodeAttributes = Records.getDependentCodeAttributes(node)(record).filter(
     (dependentCodeAttribute) => Arrays.last(RecordNodes.getHierarchyCode(dependentCodeAttribute)) === node.uuid
   )
-  if (dependentCodeAttributes.length === 0) return updateResult
+  if (dependentCodeAttributes.length === 0) return
 
   const parentItemUuid = RecordNodeValues.getItemUuid(node)
 
@@ -94,6 +95,4 @@ export const updateDependentCodeAttributes = async (params: RecordNodeDependents
     updateResult.addNode(nodeUpdated, recordUpdateOptions)
     updateResult.addClearedDefUuid(nodeUpdated.nodeDefUuid)
   }
-
-  return updateResult
 }
