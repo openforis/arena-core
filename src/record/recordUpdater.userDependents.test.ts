@@ -215,6 +215,9 @@ describe('RecordUpdater - user dependents: entity not applicable for the user', 
       entityDef(
         'root_entity',
         integerDef('identifier').key(),
+        // dependents of attributes in an entity not applicable for some users
+        integerDef('dbh_sum').readOnly().defaultValue('sum(company_data.tree.dbh)'),
+        integerDef('dbh_double_sum').readOnly().defaultValue('sum(company_data.tree.dbh_double)'),
         entityDef(
           'company_data',
           integerDef('trees_count').readOnly().defaultValue('count(tree)'),
@@ -276,5 +279,39 @@ describe('RecordUpdater - user dependents: entity not applicable for the user', 
     expect(RecordNodes.isChildApplicable(getRoot(recordUpdated), getDef('company_data').uuid)).toBe(false)
     expect(getNodes(recordUpdated, 'trees_count')[0].value).toBeNull()
     expect(getNodes(recordUpdated, 'dbh_double').map((node) => node.value)).toEqual(Array(TREES).fill(null))
+  })
+
+  test('dependents of the nodes in it are updated only if their value changes', async () => {
+    const record = await createRecordAsCompany()
+    expect(getNodes(record, 'dbh_sum')[0].value).toBe(TREES * 10)
+    expect(getNodes(record, 'dbh_double_sum')[0].value).toBe(TREES * 20)
+
+    const evaluateSpy = jest.spyOn(JavascriptExpressionEvaluator.prototype, 'evaluate')
+    let recordUpdated: ArenaRecord
+    try {
+      recordUpdated = await RecordUpdater.updateUserDependents({
+        user: createUser('other'),
+        survey: surveyCompany,
+        record,
+      })
+      const evaluatedExpressions = new Set(evaluateSpy.mock.calls.map(([expression]) => expression))
+      // dbh values not changed
+      expect(evaluatedExpressions.has('sum(company_data.tree.dbh)')).toBe(false)
+      // dbh_double values reset
+      expect(evaluatedExpressions.has('sum(company_data.tree.dbh_double)')).toBe(true)
+    } finally {
+      evaluateSpy.mockRestore()
+    }
+    expect(getNodes(recordUpdated, 'dbh_sum')[0].value).toBe(TREES * 10)
+    expect(getNodes(recordUpdated, 'dbh_double_sum')[0].value).toBe(0)
+
+    // applicable again for the company user: default values applied again, dependents updated
+    const recordUpdatedAgain = await RecordUpdater.updateUserDependents({
+      user: createUser('company'),
+      survey: surveyCompany,
+      record: recordUpdated,
+    })
+    expect(getNodes(recordUpdatedAgain, 'dbh_double').map((node) => node.value)).toEqual(Array(TREES).fill(20))
+    expect(getNodes(recordUpdatedAgain, 'dbh_double_sum')[0].value).toBe(TREES * 20)
   })
 })

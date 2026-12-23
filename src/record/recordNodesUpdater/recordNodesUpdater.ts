@@ -1,6 +1,6 @@
 import { Dates, Queue } from '../../utils'
 
-import { ArenaDictionary } from '../../common'
+import { ArenaDictionary, ArenaUuid } from '../../common'
 import { ArenaRecordNode, ArenaRecordNodesMap } from '../../node'
 import { NodeDefCountType, NodeDefs } from '../../nodeDef'
 import { ArenaSurvey, SurveyDependencyType, Surveys } from '../../survey'
@@ -16,7 +16,10 @@ import { ArenaRecord } from '../record'
 import { updateSelfAndDependentsApplicable } from './recordNodeDependentsApplicableUpdater'
 import { updateDependentCodeAttributes } from './recordNodeDependentsCodeAttributesUpdater'
 import { updateDependentsCount } from './recordNodeDependentsCountUpdater'
-import { updateSelfAndDependentsDefaultValues } from './recordNodeDependentsDefaultValuesUpdater'
+import {
+  updateSelfAndDependentsDefaultValues,
+  updateSelfDefaultValue,
+} from './recordNodeDependentsDefaultValuesUpdater'
 import { updateSelfAndDependentsEditable } from './recordNodeDependentsEditableUpdater'
 import { updateDependentEnumeratedEntities } from './recordNodeDependentsEnumeratedEntitiesUpdater'
 import { updateDependentEnumeratingItemsEntities } from './recordNodeDependentsEnumeratingItemsUpdater'
@@ -50,6 +53,19 @@ const dependentsUpdaters: RecordNodeDependentsUpdater[] = [
   updateDependentEnumeratingItemsEntities,
   updateSelfAndDependentsFileNames,
 ]
+
+/**
+ * Updaters applied to the nodes added only because the applicability of an ancestor changed
+ * (see RecordUpdateResult.applicabilityOnlyNodeUuids): their value is unchanged, so their dependents don't change.
+ */
+const applicabilityOnlyUpdaters: RecordNodeDependentsUpdater[] = [updateSelfDefaultValue]
+
+const getNodeUpdaters = (applicabilityOnly: boolean): RecordNodeDependentsUpdater[] =>
+  applicabilityOnly ? applicabilityOnlyUpdaters : dependentsUpdaters
+
+// nodes of the onUpdate dependents (always included in every record update)
+const getOnUpdateDependentNodes = (survey: ArenaSurvey, record: ArenaRecord): ArenaRecordNode[] =>
+  Surveys.getOnUpdateDependents({ survey }).flatMap((dependentDef) => getNodesByDefUuid(dependentDef.uuid)(record))
 
 /**
  * True if the node modification changes the date modified of its ancestors:
@@ -138,27 +154,26 @@ const getNodeDatesDependentNodes = (params: {
 type NodesDependentsUpdateParams = ArenaRecordNodesUpdateParams & {
   nodes: ArenaRecordNodesMap
   nodesToEvaluate?: ArenaRecordNodesMap
+  applicabilityOnlyNodeUuids?: Set<ArenaUuid>
 }
 
 const _updateNodesDependents = async (params: NodesDependentsUpdateParams): Promise<RecordUpdateResult> => {
-  const { survey, record, nodes, nodesToEvaluate, sideEffect = false } = params
+  const { survey, record, nodes, nodesToEvaluate, applicabilityOnlyNodeUuids, sideEffect = false } = params
   // the same date modified is used for all the nodes modified (it lets the propagation to the ancestors end)
   const dateModified = params.dateModified ?? Dates.nowFormattedForStorage()
   // always copy: the nodes passed (e.g. the deleted nodes) must not collect the dependent nodes visited
   const initialNodesToVisit = { ...nodesToEvaluate, ...nodes }
 
-  // include onUpdate dependents (always included in every record update)
-  const onUpdateDependentDefs = Surveys.getOnUpdateDependents({ survey })
-  if (onUpdateDependentDefs.length > 0) {
-    for (const dependentDef of onUpdateDependentDefs) {
-      const dependentNodes = getNodesByDefUuid(dependentDef.uuid)(record)
-      for (const node of dependentNodes) {
-        initialNodesToVisit[node.uuid] = node
-      }
-    }
+  const onUpdateDependentNodes = getOnUpdateDependentNodes(survey, record)
+  for (const node of onUpdateDependentNodes) {
+    initialNodesToVisit[node.uuid] = node
   }
 
-  const updateResult = new RecordUpdateResult({ record, nodes: initialNodesToVisit })
+  const updateResult = new RecordUpdateResult({ record, nodes: initialNodesToVisit, applicabilityOnlyNodeUuids })
+  // the nodes modified and the onUpdate dependents are visited with all the updaters
+  for (const node of [...Object.values(nodes), ...onUpdateDependentNodes]) {
+    updateResult.applicabilityOnlyNodeUuids.delete(node.uuid)
+  }
 
   const nodeUuidsToVisit = new Queue(Object.keys(initialNodesToVisit))
 
@@ -203,13 +218,14 @@ const _updateNodesDependents = async (params: NodesDependentsUpdateParams): Prom
     const visitedCount = visitedCountByUuid[nodeUuid] ?? 0
 
     if (visitedCount < MAX_DEPENDENTS_VISITING_TIMES) {
+      const applicabilityOnly = updateResult.applicabilityOnlyNodeUuids.has(nodeUuid)
       const visitResult = new RecordUpdateResult({ record })
       const updaterParams: RecordNodeDependentsUpdateParams = {
         ...params,
         dateModified,
         node: updateResult.getNodeByUuid(nodeUuid),
       }
-      for (const dependentsUpdater of dependentsUpdaters) {
+      for (const dependentsUpdater of getNodeUpdaters(applicabilityOnly)) {
         // updaters must run sequentially: each one works on the record (and node) updated by the previous ones
         updaterParams.node = visitResult.getNodeByUuid(nodeUuid) ?? updaterParams.node
         await dependentsUpdater(updaterParams, visitResult) // NOSONAR
@@ -220,8 +236,8 @@ const _updateNodesDependents = async (params: NodesDependentsUpdateParams): Prom
       nodeUuidsToVisit.enqueueItems(Object.keys(visitResult.nodes))
       updateAncestorsOfModifiedNodes(Object.values(visitResult.nodes))
 
-      // Mark node as visited
-      visitedCountByUuid[nodeUuid] = visitedCount + 1
+      // Mark node as visited (applicability only visits update only the node itself: they cannot cause loops)
+      visitedCountByUuid[nodeUuid] = visitedCount + Number(!applicabilityOnly)
     }
   }
 
@@ -233,6 +249,8 @@ const _updateNodesDependents = async (params: NodesDependentsUpdateParams): Prom
  * The date modified of the ancestors of the modified nodes is updated too (see isModificationPropagatedToAncestors).
  * @param params.nodes - Nodes created, updated or deleted.
  * @param params.nodesToEvaluate - Nodes not modified whose dependents must be updated (e.g. the app info dependents).
+ * @param params.applicabilityOnlyNodeUuids - Nodes to evaluate added only because the applicability of an ancestor
+ * changed (see RecordUpdateResult.applicabilityOnlyNodeUuids).
  */
 export const updateNodesDependents = (params: NodesDependentsUpdateParams): Promise<RecordUpdateResult> =>
   withRecordDraft(params, _updateNodesDependents)

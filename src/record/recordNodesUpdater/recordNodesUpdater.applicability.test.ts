@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeAll } from '@jest/globals'
+import { describe, test, expect, beforeAll, jest } from '@jest/globals'
 
 import { SurveyBuilder, SurveyObjectBuilders } from '../../tests/builder/surveyBuilder'
 import { RecordBuilder, RecordNodeBuilders } from '../../tests/builder/recordBuilder'
@@ -14,6 +14,7 @@ import { Records } from '../records'
 import { Surveys } from '../../survey'
 import { ArenaRecord } from '../record'
 import { RecordNodes } from '../../node'
+import { JavascriptExpressionEvaluator } from '../../expression'
 
 let user: ArenaUser
 
@@ -119,7 +120,7 @@ describe('Record nodes updater - applicability', () => {
       )
     ).build()
 
-    const record = new RecordBuilder(
+    const recordBuilt = new RecordBuilder(
       user,
       survey,
       entity(
@@ -130,6 +131,18 @@ describe('Record nodes updater - applicability', () => {
         attribute('dependent_attribute_read_only', null)
       )
     ).build()
+    // default values are not evaluated by the record builder: update the dependents of the attribute with a value
+    const dependentNodeBuilt = TestUtils.getNodeByPath({
+      survey,
+      record: recordBuilt,
+      path: 'root_entity.dependent_attribute',
+    })
+    const { record } = await RecordNodesUpdater.updateNodesDependents({
+      user,
+      survey,
+      record: recordBuilt,
+      nodes: { [dependentNodeBuilt.uuid]: dependentNodeBuilt },
+    })
 
     // First verify the dependent attribute is applicable and has a value
     let dependentNode = TestUtils.getNodeByPath({
@@ -144,7 +157,7 @@ describe('Record nodes updater - applicability', () => {
     })
     expect(Records.isNodeApplicable(dependentNode)(record)).toBe(true)
     expect(dependentNode.value).toBe(100)
-    expect(dependentReadOnlyNode.value).toBeNull()
+    expect(dependentReadOnlyNode.value).toBe(101)
 
     // Update source attribute to make dependent non-applicable WITHOUT clearNonApplicableValues
     const nodeToUpdate = TestUtils.getNodeByPath({ survey, record, path: 'root_entity.source_attribute' })
@@ -224,6 +237,71 @@ describe('Record nodes updater - applicability', () => {
     expect(dependentReadOnlyNode.value).toBeNull()
     expect(RecordNodes.isDefaultValueApplied(dependentReadOnlyNode)).toBe(false) // defaultValueApplied should be reset
     expect(updateResult.clearedDefUuids.has(dependentNode.nodeDefUuid)).toBe(true)
+  })
+
+  test('Entity becoming non applicable: only the dependents of the values changed are updated', async () => {
+    const survey = await new SurveyBuilder(
+      user,
+      entityDef(
+        'root_entity',
+        integerDef('identifier').key(),
+        integerDef('source_attribute'),
+        integerDef('dbh_sum').readOnly().defaultValue('sum(plot.tree.dbh)'),
+        integerDef('dbh_double_sum').readOnly().defaultValue('sum(plot.tree.dbh_double)'),
+        entityDef(
+          'plot',
+          entityDef('tree', integerDef('dbh'), integerDef('dbh_double').readOnly().defaultValue('dbh * 2')).multiple()
+        ).applyIf('source_attribute > 10')
+      )
+    ).build()
+
+    const recordBuilt = new RecordBuilder(
+      user,
+      survey,
+      entity(
+        'root_entity',
+        attribute('identifier', 10),
+        attribute('source_attribute', 20),
+        attribute('dbh_sum'),
+        attribute('dbh_double_sum'),
+        entity('plot', entity('tree', attribute('dbh', 10), attribute('dbh_double')))
+      )
+    ).build()
+    // default values are not evaluated by the record builder: update the dependents of the attribute with a value
+    const dbhNodeBuilt = TestUtils.getNodeByPath({ survey, record: recordBuilt, path: 'root_entity.plot.tree[0].dbh' })
+    const { record } = await RecordNodesUpdater.updateNodesDependents({
+      user,
+      survey,
+      record: recordBuilt,
+      nodes: { [dbhNodeBuilt.uuid]: dbhNodeBuilt },
+    })
+    const getValue = (recordToRead: ArenaRecord, path: string) =>
+      TestUtils.getNodeByPath({ survey, record: recordToRead, path }).value
+    expect(getValue(record, 'root_entity.dbh_sum')).toBe(10)
+    expect(getValue(record, 'root_entity.dbh_double_sum')).toBe(20)
+
+    const sourceNode = TestUtils.getNodeByPath({ survey, record, path: 'root_entity.source_attribute' })
+    const sourceNodeUpdated = { ...sourceNode, value: 5 }
+    const evaluateSpy = jest.spyOn(JavascriptExpressionEvaluator.prototype, 'evaluate')
+    let updateResult
+    try {
+      updateResult = await RecordNodesUpdater.updateNodesDependents({
+        user,
+        survey,
+        record: Records.addNode(sourceNodeUpdated)(record),
+        nodes: { [sourceNode.uuid]: sourceNodeUpdated },
+      })
+      const evaluatedExpressions = new Set(evaluateSpy.mock.calls.map(([expression]) => expression))
+      // dbh values not changed
+      expect(evaluatedExpressions.has('sum(plot.tree.dbh)')).toBe(false)
+      // dbh_double values reset
+      expect(evaluatedExpressions.has('sum(plot.tree.dbh_double)')).toBe(true)
+    } finally {
+      evaluateSpy.mockRestore()
+    }
+    expect(getValue(updateResult.record, 'root_entity.plot.tree[0].dbh_double')).toBeNull()
+    expect(getValue(updateResult.record, 'root_entity.dbh_sum')).toBe(10)
+    expect(getValue(updateResult.record, 'root_entity.dbh_double_sum')).toBe(0)
   })
 
   describe('Multiple entity applicability', () => {

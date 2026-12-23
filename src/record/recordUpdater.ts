@@ -281,11 +281,16 @@ const updateAppInfoDependents = async (params: ArenaRecordNodesUpdateParams): Pr
  */
 const updateUserDependents = (paramsIn: ArenaRecordNodesUpdateParams): Promise<ArenaRecord> =>
   updateRecord(paramsIn, async (params) => {
-    const { nodes: nodesToEvaluate } = await updateUserDependentStates(params)
+    const { nodes: nodesToEvaluate, applicabilityOnlyNodeUuids } = await updateUserDependentStates(params)
     if (Objects.isEmpty(nodesToEvaluate)) return paramsIn.record
 
     // nodes evaluated, not modified: the record is not marked as modified unless dependent values change
-    const updateResult = await RecordNodesUpdater.updateNodesDependents({ ...params, nodes: {}, nodesToEvaluate })
+    const updateResult = await RecordNodesUpdater.updateNodesDependents({
+      ...params,
+      nodes: {},
+      nodesToEvaluate,
+      applicabilityOnlyNodeUuids,
+    })
     await _validateUpdatedNodes({ ...params, updateResult })
     return updateResult.record
   })
