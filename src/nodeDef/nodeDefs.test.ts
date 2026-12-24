@@ -60,6 +60,21 @@ describe('NodeDefs.isScreenCaptureInMapAllowed', () => {
   })
 })
 
+describe('NodeDefs.isImagePreviewShown', () => {
+  test('is false when imagePreviewShown prop is not set', () => {
+    const nodeDef = NodeDefFactory.createInstance({ type: NodeDefType.file }) as ArenaNodeDefFile
+    expect(NodeDefs.isImagePreviewShown(nodeDef)).toBe(false)
+  })
+
+  test('is true when imagePreviewShown prop is true', () => {
+    const nodeDef = NodeDefFactory.createInstance({
+      type: NodeDefType.file,
+      props: { fileType: NodeDefFileType.image, imagePreviewShown: true } as ArenaNodeDefFileProps,
+    }) as ArenaNodeDefFile
+    expect(NodeDefs.isImagePreviewShown(nodeDef)).toBe(true)
+  })
+})
+
 describe('NodeDefs type guards', () => {
   test.each([
     [NodeDefType.boolean, NodeDefs.isBoolean],

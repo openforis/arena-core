@@ -174,6 +174,7 @@ const getFileNameExpression = (nodeDef: ArenaNodeDefFile): string | undefined =>
   nodeDef.propsAdvanced?.fileNameExpression
 const getFileMaxSize = (nodeDef: ArenaNodeDefFile): number | undefined => nodeDef.props.maxFileSize
 const isGeotagInformationShown = (nodeDef: ArenaNodeDefFile): boolean => !!nodeDef.props.geotagInformationShown
+const isImagePreviewShown = (nodeDef: ArenaNodeDefFile): boolean => !!nodeDef.props.imagePreviewShown
 const isScreenCaptureInMapAllowed = (nodeDef: ArenaNodeDefFile): boolean => !!nodeDef.props.screenCaptureInMapAllowed
 
 // geo
@@ -376,6 +377,7 @@ export const NodeDefs = {
   getFileType,
   getFileMaxSize,
   isGeotagInformationShown,
+  isImagePreviewShown,
   isScreenCaptureInMapAllowed,
   isPositionTracking,
   isSecondsIncluded,
