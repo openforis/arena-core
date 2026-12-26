@@ -24,8 +24,8 @@
     "@jest/globals": "^30.5.2",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.12",
-    "@typescript-eslint/eslint-plugin": "^8.76.0",
-    "@typescript-eslint/parser": "^8.76.0",
+    "@typescript-eslint/eslint-plugin": "^8.77.0",
+    "@typescript-eslint/parser": "^8.77.0",
     "@typescript/native": "npm:typescript@7.1.2",
     "eslint": "^10.17.0",
     "husky": "^9.1.7",
@@ -35,7 +35,7 @@
     "prettier": "^3.10.3",
     "ts-jest": "^29.4.15",
     "typescript": "npm:@typescript/typescript6@6.0.2",
-    "typescript-eslint": "^8.76.0"
+    "typescript-eslint": "^8.77.0"
   },
   "dependencies": {
     "@jsep-plugin/regex": "^1.1.0",
@@ -79,11 +79,11 @@
     "registry": "https://npm.pkg.github.com"
   },
   "resolutions": {
-    "@jest/reporters/glob": "^14.0.6",
-    "jest-config/glob": "^14.0.6",
-    "jest-runtime/glob": "^14.0.6",
-    "test-exclude/glob": "^14.0.6",
-    "test-exclude/minimatch": "^11.0.13",
-    "node-gyp/tar": "^8.1.8"
+    "@jest/reporters/glob": "^14.0.9",
+    "jest-config/glob": "^14.0.9",
+    "jest-runtime/glob": "^14.0.9",
+    "test-exclude/glob": "^14.0.9",
+    "test-exclude/minimatch": "^11.0.22",
+    "node-gyp/tar": "^8.2.0"
   }
 }
