@@ -24,6 +24,53 @@ describe('Record nodes updater - dependent code attributes', () => {
     user = createTestAdminUser()
   }, 10000)
 
+  test('Dependent code attributes of a cleared attribute whose applicability changed are cleared too', async () => {
+    const categoryName = 'hierarchical_category'
+    const survey = await new SurveyBuilder(
+      user,
+      entityDef(
+        'root_entity',
+        integerDef('identifier').key(),
+        codeDef('code_1', categoryName),
+        codeDef('code_2', categoryName).parentCodeAttribute('code_1').applyIf("code_1 == '1'"),
+        codeDef('code_3', categoryName).parentCodeAttribute('code_2')
+      )
+    )
+      .categories(
+        category(categoryName)
+          .levels('level_1', 'level_2', 'level_3')
+          .items(categoryItem('1').items(categoryItem('1a').items(categoryItem('1a1'))), categoryItem('2'))
+      )
+      .build()
+    const getItemUuid = (...codePaths: string[]) => TestUtils.getCategoryItem({ survey, categoryName, codePaths }).uuid
+
+    const record = new RecordBuilder(
+      user,
+      survey,
+      entity(
+        'root_entity',
+        attribute('identifier', 10),
+        attribute('code_1', { itemUuid: getItemUuid('1') }),
+        attribute('code_2', { itemUuid: getItemUuid('1', '1a') }),
+        attribute('code_3', { itemUuid: getItemUuid('1', '1a', '1a1') })
+      )
+    ).build()
+
+    const sourceNode = TestUtils.getNodeByPath({ survey, record, path: 'root_entity.code_1' })
+    const sourceNodeUpdated = { ...sourceNode, value: RecordNodeValues.newCodeValue({ itemUuid: getItemUuid('2') }) }
+    const updateResult = await RecordNodesUpdater.updateNodesDependents({
+      user,
+      survey,
+      record: Records.addNode(sourceNodeUpdated)(record),
+      nodes: { [sourceNode.uuid]: sourceNodeUpdated },
+    })
+
+    for (const name of ['code_2', 'code_3']) {
+      const node = TestUtils.getNodeByPath({ survey, record: updateResult.record, path: `root_entity.${name}` })
+      expect(node.value).toBeNull()
+    }
+  })
+
   test('Dependent code attributes value reset', async () => {
     const categoryName = 'hierarchical_category'
 

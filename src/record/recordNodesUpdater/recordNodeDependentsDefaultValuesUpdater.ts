@@ -64,7 +64,7 @@ const updateDefaultValueInNode = (params: {
       updated: true,
       dateModified,
     })
-    updateResult.addNode(nodeUpdated, { sideEffect })
+    updateResult.addNodeWithValueUpdated(nodeUpdated, { sideEffect })
     return
   }
   if (!canApplyDefaultValue({ record: updateResult.record, nodeDef, node: nodeToUpdate })) {
@@ -88,7 +88,7 @@ const updateDefaultValueInNode = (params: {
     }),
     value: exprValue,
   }
-  updateResult.addNode(nodeUpdated, { sideEffect })
+  updateResult.addNodeWithValueUpdated(nodeUpdated, { sideEffect })
 }
 
 const updateDefaultValuesInNodes = async (
