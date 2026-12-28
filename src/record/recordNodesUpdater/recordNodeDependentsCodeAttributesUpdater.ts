@@ -92,7 +92,7 @@ export const updateDependentCodeAttributes = async (
       updated: true,
       dateModified: dateModified ?? Dates.nowFormattedForStorage(),
     }
-    updateResult.addNode(nodeUpdated, recordUpdateOptions)
+    updateResult.addNodeWithValueUpdated(nodeUpdated, recordUpdateOptions)
     updateResult.addClearedDefUuid(nodeUpdated.nodeDefUuid)
   }
 }

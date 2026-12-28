@@ -73,7 +73,10 @@ const updateDescendantsApplicability = ({
       ? RecordNodes.assocValue(nodeDescendant, null, { sideEffect, dateModified })
       : nodeDescendant
     nodesUpdated[nodeDescendantUpdated.uuid] = nodeDescendantUpdated
-    if (!nodeDescendantCleared) {
+    if (nodeDescendantCleared) {
+      // it could have been marked before in this result, when an ancestor became applicable
+      updateResult.applicabilityOnlyNodeUuids.delete(nodeDescendant.uuid)
+    } else {
       applicabilityOnlyNodeUuids.push(nodeDescendant.uuid)
     }
     if (userValueCleared) {

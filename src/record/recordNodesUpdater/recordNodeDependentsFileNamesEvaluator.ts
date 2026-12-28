@@ -146,7 +146,7 @@ const updateFileNameInNode = async (params: {
         updated: true,
         dateModified: dateModified ?? Dates.nowFormattedForStorage(),
       })
-      updateResult.addNode(nodeUpdated, { sideEffect })
+      updateResult.addNodeWithValueUpdated(nodeUpdated, { sideEffect })
     }
   } catch (error) {
     const expressionsToEvaluate = [NodeDefExpressionFactory.createInstance({ expression: expressionToEvaluate! })]

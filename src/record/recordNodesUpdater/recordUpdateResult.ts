@@ -48,6 +48,15 @@ export class RecordUpdateResult {
     this.record = addNode(node, options)(this.record)
   }
 
+  /**
+   * Adds a node whose value changed: its dependents must be updated too, even if only the applicability of the node
+   * changed before in this result (see applicabilityOnlyNodeUuids).
+   */
+  addNodeWithValueUpdated(node: ArenaRecordNode, options?: ArenaRecordUpdateOptions) {
+    this.applicabilityOnlyNodeUuids.delete(node.uuid)
+    this.addNode(node, options)
+  }
+
   addNodes(nodes: ArenaRecordNodesMap, options?: ArenaRecordUpdateOptions) {
     Object.assign(this.nodes, nodes)
     this.record = addNodes(nodes, options)(this.record)

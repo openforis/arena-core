@@ -3,7 +3,7 @@ import { describe, test, expect, beforeAll, jest } from '@jest/globals'
 import { SurveyBuilder, SurveyObjectBuilders } from '../../tests/builder/surveyBuilder'
 import { RecordBuilder, RecordNodeBuilders } from '../../tests/builder/recordBuilder'
 
-const { entityDef, integerDef } = SurveyObjectBuilders
+const { entityDef, integerDef, textDef } = SurveyObjectBuilders
 const { entity, attribute } = RecordNodeBuilders
 
 import { RecordNodesUpdater } from '.'
@@ -11,9 +11,10 @@ import { createTestAdminUser } from '../../tests/data'
 import { TestUtils } from '../../tests/testUtils'
 import { ArenaUser } from '../../auth'
 import { Records } from '../records'
-import { Surveys } from '../../survey'
+import { ArenaSurvey, Surveys } from '../../survey'
 import { ArenaRecord } from '../record'
 import { RecordNodes } from '../../node'
+import { NodeDefExpressionFactory } from '../../nodeDef'
 import { JavascriptExpressionEvaluator } from '../../expression'
 
 let user: ArenaUser
@@ -302,6 +303,118 @@ describe('Record nodes updater - applicability', () => {
     expect(getValue(updateResult.record, 'root_entity.plot.tree[0].dbh_double')).toBeNull()
     expect(getValue(updateResult.record, 'root_entity.dbh_sum')).toBe(10)
     expect(getValue(updateResult.record, 'root_entity.dbh_double_sum')).toBe(0)
+  })
+
+  describe('Attribute whose applicability and value depend on the same source', () => {
+    const updateAndGetHeightApplicable = async (params: {
+      survey: ArenaSurvey
+      record: ArenaRecord
+      population: string
+      clearNonApplicableValues?: boolean
+    }) => {
+      const { survey, record: recordPrev, population, clearNonApplicableValues = false } = params
+      const sourceNode = TestUtils.getNodeByPath({ survey, record: recordPrev, path: 'stem.population' })
+      const sourceNodeUpdated = { ...sourceNode, value: population }
+      const { record } = await RecordNodesUpdater.updateNodesDependents({
+        user,
+        survey,
+        record: Records.addNode(sourceNodeUpdated)(recordPrev),
+        nodes: { [sourceNode.uuid]: sourceNodeUpdated },
+        clearNonApplicableValues,
+      })
+      const heightNode = TestUtils.getNodeByPath({ survey, record, path: 'stem.height' })
+      return { record, heightApplicable: Records.isNodeApplicable(heightNode)(record) }
+    }
+
+    test.each([false, true])(
+      'dependents of the default value applied or reset are updated (clearNonApplicableValues: %s)',
+      async (clearNonApplicableValues) => {
+        const survey = await new SurveyBuilder(
+          user,
+          entityDef(
+            'stem',
+            integerDef('identifier').key(),
+            textDef('population'),
+            textDef('subpopulation')
+              .applyIf("population == 'live'")
+              .defaultValues(
+                NodeDefExpressionFactory.createInstance({ expression: "'standing'", applyIf: "population == 'live'" })
+              ),
+            integerDef('height').applyIf("subpopulation == 'standing'")
+          )
+        ).build()
+        const recordBuilt = new RecordBuilder(
+          user,
+          survey,
+          entity(
+            'stem',
+            attribute('identifier', 1),
+            attribute('population'),
+            attribute('subpopulation'),
+            attribute('height')
+          )
+        ).build()
+
+        // applicability is not evaluated by the record builder: evaluate it for all the nodes
+        let { record } = await RecordNodesUpdater.updateNodesDependents({
+          user,
+          survey,
+          record: recordBuilt,
+          nodes: recordBuilt.nodes!,
+        })
+
+        for (const population of ['dead', 'live', 'dead', 'live']) {
+          const result = await updateAndGetHeightApplicable({ survey, record, population, clearNonApplicableValues })
+          record = result.record
+          expect(result.heightApplicable).toBe(population === 'live')
+        }
+      }
+    )
+
+    test('dependents of a value cleared after its ancestor became applicable are updated', async () => {
+      const survey = await new SurveyBuilder(
+        user,
+        entityDef(
+          'stem',
+          integerDef('identifier').key(),
+          textDef('population'),
+          entityDef('details', textDef('subpopulation').applyIf("population == 'dead'")).applyIf(
+            "population == 'live'"
+          ),
+          integerDef('height').applyIf("details.subpopulation == 'standing'")
+        )
+      ).build()
+      let record = new RecordBuilder(
+        user,
+        survey,
+        entity(
+          'stem',
+          attribute('identifier', 1),
+          attribute('population'),
+          entity('details', attribute('subpopulation', 'standing')),
+          attribute('height')
+        )
+      ).build()
+
+      // value kept in the non applicable entity
+      const resultDead = await updateAndGetHeightApplicable({ survey, record, population: 'dead' })
+      record = resultDead.record
+      expect(resultDead.heightApplicable).toBe(true)
+
+      const resultLive = await updateAndGetHeightApplicable({
+        survey,
+        record,
+        population: 'live',
+        clearNonApplicableValues: true,
+      })
+      const subpopulationNode = TestUtils.getNodeByPath({
+        survey,
+        record: resultLive.record,
+        path: 'stem.details.subpopulation',
+      })
+      expect(subpopulationNode.value).toBeNull()
+      expect(resultLive.heightApplicable).toBe(false)
+    })
   })
 
   describe('Multiple entity applicability', () => {

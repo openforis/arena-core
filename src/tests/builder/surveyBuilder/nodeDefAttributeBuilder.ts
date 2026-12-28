@@ -43,9 +43,9 @@ export class NodeDefAttributeBuilder extends NodeDefBuilder {
     return this
   }
 
-  defaultValues(...expressions: string[]): this {
+  defaultValues(...expressions: (string | ArenaNodeDefExpression)[]): this {
     this.propsAdvanced.defaultValues = expressions.map((expression) =>
-      NodeDefExpressionFactory.createInstance({ expression })
+      typeof expression === 'string' ? NodeDefExpressionFactory.createInstance({ expression }) : expression
     )
     return this
   }
