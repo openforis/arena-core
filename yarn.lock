@@ -3611,11 +3611,11 @@ __metadata:
   linkType: hard
 
 "n2words@npm:^6.4.0":
-  version: 6.4.0
-  resolution: "n2words@npm:6.4.0"
+  version: 6.5.0
+  resolution: "n2words@npm:6.5.0"
   bin:
     n2words: bin/n2words.js
-  checksum: 10c0/13861f325f88bf7c7c167abc71e05303ab50b3fd1105b795ec89d08af97ee27ee0257330fa2d539821c2b092f20aec772f14ae0fab709d54f211c704f0e1862b
+  checksum: 10c0/b9f87050a4ce90ffaa11898a29a47a6acc3cac5f0db0031e49f658150691e90947f74c9977e9141435f80bc2742f61068ba682f3c74996f263d6c2658e410f2d
   languageName: node
   linkType: hard
 
